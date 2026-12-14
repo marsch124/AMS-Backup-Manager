@@ -1,0 +1,20 @@
+AMS Backup Manager 0.2: a completely new look. It still only watches and guides; it never touches a disk.
+
+On the Mac (start here)
+1. Open the app: the page is now colourful; Today shows one big ring, for example "4 of 5 copies fresh".
+2. Click a copy's tile: its own dial opens; the dark notch is the oldest it may get.
+3. Copies: do the one-time Full Disk Access step; Time Machine dates should then say "Checked by the app".
+4. Run the clone task once in Carbon Copy Cloner: the clone's date should then say "Checked by the app".
+5. Session: start it; it now shows one step at a time.
+6. Rescue: check the page reads calmly; press Edit, then Escape to cancel; press Share or print.
+7. Settings: open How it works, What's new and Signs in this app; Escape goes back.
+
+On iPhone
+1. Four tabs now: Today, Session, Rescue, More; Copies, Photos, Mirror box and Settings are under More.
+2. Today shows the same ring a little after the Mac has run (iCloud).
+3. Rescue: write a phone number under Who to call, Save; a Call button appears.
+4. Settings (under More): open the three guide pages; Back returns.
+5. Add the widget to the Home Screen; it shows the headline; a tap opens Today.
+6. Look at every page by day and by night.
+
+Known limits: the Mirror box page waits for the Synology box; the pictures in How it works are retaken after this build.
