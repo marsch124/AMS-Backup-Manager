@@ -189,3 +189,7 @@ Copies page, Mac: note found = quiet fact "Clone note: found, last run N ago"; l
 
 ### Copies page look (0.2)
 Every copy is one row in one panel: icon in the copy's colour, name, place, the evidence mark (seal = checked by the app, hand = your word) and a health pill with the age; a tap opens the copy's detail (with "Change this copy"). Then "Add a copy", then on the Mac "What this Mac can see": Time Machine, the clone note, plugged-in disks, disks Time Machine knows. Debug: `-noaccess` (sample) shows both setup panels; `-scrollend` opens a page at its end.
+
+
+### Mac window size
+The page is laid out for a 1040 x 700 window. A larger window scales the whole page (side list included): scale = 1 + (min(width / 1040, height / 700) - 1) x 0.8, never below 1, never above 1.6. Maximised on a 16-inch MacBook Pro (1728 x 1079) that is about 1.43.

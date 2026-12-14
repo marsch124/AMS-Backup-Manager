@@ -316,7 +316,7 @@ struct CopyDetailView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("copy-detail-done") }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).tint(.white).fontWeight(.semibold).accessibilityIdentifier("copy-detail-done") }
             }
             .sheet(item: $editing) { CopyEditView(copy: $0, isNew: false) }
         }

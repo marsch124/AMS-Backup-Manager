@@ -63,7 +63,7 @@ enum Guide {
         ]),
         GuidePart(id: "session", title: "Session", symbol: "checklist", colorName: "session", picture: "guide-session", lines: [
             "Once a month the session shows one step at a time.",
-            "Each step says what to plug in or look at, and how long it takes.",
+            "Each step says what to plug in or look at.",
             "One step brings a single file back and the Mac compares it.",
             "Later puts a step off; it then waits on the Today page.",
             "At the end one tap prepares a message to your partner.",
@@ -146,6 +146,7 @@ enum Guide {
                 "A Mirror box page, ready for the health of the Synology box's two disks; you connect it once the box is there.",
                 "An iPhone widget that shows the headline on your Home Screen.",
                 "The clone note is installed from the Copies page with one button; the script sits in a protected folder that only an administrator can change.",
+                "On the Mac, a bigger window shows everything bigger: maximised on a 16-inch MacBook Pro the page is about 1.4 times as large and fills the screen.",
                 "The app icon is redrawn: the arrow is straight and centred, on the app's indigo.",
                 "The widget and the headline never call a copy fresh after a failed run or while the Mac cannot check it.",
                 "Today now says so when the mirror box could not be read.",

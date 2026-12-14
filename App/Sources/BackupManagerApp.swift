@@ -88,6 +88,12 @@ enum SelfShot {
         guard args.contains("-shot") else { return }
         let dark = args.contains("-dark")
         NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        // "-size 1728 1079": the window as it is when maximised on a 16-inch MacBook Pro.
+        if let i = args.firstIndex(of: "-size"), i + 2 < args.count, let w = Double(args[i + 1]), let h = Double(args[i + 2]) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                NSApp.windows.first(where: { $0.isVisible })?.setFrame(NSRect(x: 0, y: 0, width: w, height: h), display: true)
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             guard let window = NSApp.windows.first(where: { $0.isVisible }), let view = window.contentView?.superview ?? window.contentView,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(2) }
@@ -98,6 +104,24 @@ enum SelfShot {
             exit(0)
         }
     }
+}
+#endif
+
+#if os(macOS)
+/// A bigger window shows everything bigger, not the same small page in a sea of colour.
+/// At the starting size (1040 x 700) nothing changes; maximised on a 16-inch MacBook Pro everything is about 1.4 times as large.
+enum GrowWithWindow {
+    static func scale(width: CGFloat, height: CGFloat) -> CGFloat {
+        let raw = min(width / 1040, height / 700)
+        return max(1, min(1.6, 1 + (raw - 1) * 0.8))
+    }
+    static let pretendSize: CGSize? = {
+        #if DEBUG
+        let a = ProcessInfo.processInfo.arguments
+        if let i = a.firstIndex(of: "-as"), i + 2 < a.count, let w = Double(a[i + 1]), let h = Double(a[i + 2]) { return CGSize(width: w, height: h) }
+        #endif
+        return nil
+    }()
 }
 #endif
 
@@ -166,6 +190,24 @@ struct RootView: View {
 
     var body: some View {
         #if os(macOS)
+        GeometryReader { geo in
+            // Pictures only ("-as 1728 1079"): draw the page as that bigger window would show it, shrunk to this screen.
+            let pretend = GrowWithWindow.pretendSize
+            let grow = GrowWithWindow.scale(width: pretend?.width ?? geo.size.width, height: pretend?.height ?? geo.size.height)
+                * (pretend.map { geo.size.width / $0.width } ?? 1)
+            frame
+                .frame(width: geo.size.width / grow, height: geo.size.height / grow)
+                .scaleEffect(grow, anchor: .topLeading)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        }
+        .backdrop()
+        #else
+        phone
+        #endif
+    }
+
+    #if os(macOS)
+    private var frame: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Screen.sidebar) { s in
@@ -202,8 +244,9 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .backdrop()
-        #else
+    }
+    #else
+    private var phone: some View {
         TabView(selection: Binding(get: { nav.screen }, set: { nav.go($0) })) {
             ForEach(Screen.tabs) { s in
                 Tab(s.title, systemImage: s.symbol, value: s) {
@@ -220,8 +263,8 @@ struct RootView: View {
             }
         }
         .tint(Color(red: 0.52, green: 0.40, blue: 0.92))
-        #endif
     }
+    #endif
 
     #if os(iOS)
     private func framed(_ s: Screen) -> some View {

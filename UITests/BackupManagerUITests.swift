@@ -51,6 +51,26 @@ final class BackupManagerUITests: XCTestCase {
         XCTAssertTrue(element(app, "screen-session").waitForExistence(timeout: 5))
     }
 
+    /// The guide's picture of a copy's dial (sheet opened from the clone tile).
+    func testGuideCopyShot() {
+        let app = launch()
+        let tile = element(app, "copy-tile-clone")
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.tap()
+        XCTAssertTrue(element(app, "copy-detail-dial").waitForExistence(timeout: 5))
+        sleep(2)
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = "guide-copy"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let dir = ProcessInfo.processInfo.environment["SHOTS_DIR"], !dir.isEmpty {
+            let url = URL(fileURLWithPath: dir, isDirectory: true)
+            try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try? shot.pngRepresentation.write(to: url.appendingPathComponent("guide-copy.png"))
+        }
+    }
+
     func testTabs() {
         let app = launch()
         for name in screens { open(app, name) }

@@ -1,7 +1,7 @@
 AMS Backup Manager 0.2: a completely new look. It still only watches and guides; it never touches a disk.
 
 On the Mac (start here)
-1. Open the app: the page is now colourful; Today shows one big ring, for example "4 of 5 copies fresh".
+1. Open the app and maximise the window: everything grows with it; the page is now colourful; Today shows one big ring, for example "4 of 5 copies fresh".
 2. Click a copy's tile: its own dial opens; the dark notch is the oldest it may get.
 3. Copies: do the one-time Full Disk Access step; Time Machine dates should then say "Checked by the app".
 4. Copies, "The clone note, once": press Show the installer, open Install Clone Note (your Mac password once), choose the script in Carbon Copy Cloner's clone task (Advanced Settings, Postflight), run the clone once: its date should then say "Checked by the app".
