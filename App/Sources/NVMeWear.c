@@ -13,6 +13,18 @@ AMSNVMeWear ams_nvme_wear(void) {
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IONVMeBlockStorageDevice"), &it) != KERN_SUCCESS) return out;
     io_service_t s;
     while (!out.ok && (s = IOIteratorNext(it))) {
+        // Only the Mac's own disk: an NVMe backup disk on Thunderbolt or USB says "External" and is skipped.
+        CFTypeRef pc = IORegistryEntryCreateCFProperty(s, CFSTR("Protocol Characteristics"), kCFAllocatorDefault, 0);
+        int external = 0;
+        if (pc) {
+            if (CFGetTypeID(pc) == CFDictionaryGetTypeID()) {
+                CFTypeRef loc = CFDictionaryGetValue((CFDictionaryRef)pc, CFSTR("Physical Interconnect Location"));
+                if (loc && CFGetTypeID(loc) == CFStringGetTypeID() &&
+                    CFStringCompare((CFStringRef)loc, CFSTR("Internal"), kCFCompareCaseInsensitive) != kCFCompareEqualTo) external = 1;
+            }
+            CFRelease(pc);
+        }
+        if (external) { IOObjectRelease(s); continue; }
         IOCFPlugInInterface **plug = NULL;
         SInt32 score = 0;
         if (IOCreatePlugInInterfaceForService(s, kIONVMeSMARTUserClientTypeID, kIOCFPlugInInterfaceID, &plug, &score) == KERN_SUCCESS && plug) {
