@@ -5,7 +5,7 @@ import BackupCore
 /// Status only: never a file name or a path from a backup.
 @MainActor
 final class Store: ObservableObject {
-    @Published var library: Library
+    @Published var library: Library { didSet { WidgetBridge.publish(library) } }
     @Published var saveProblem: String?
     /// true: invented values for pictures and tests; nothing is read or written.
     let isSample: Bool
@@ -60,6 +60,7 @@ final class Store: ObservableObject {
     /// Reads the shared file again and joins it with what this device holds.
     func reload() {
         guard !isSample, let url = fileURL else { return }
+        defer { WidgetBridge.publish(library) }
         try? FileManager.default.startDownloadingUbiquitousItem(at: url)
         var theirs: Library?
         var failed = false
