@@ -60,7 +60,10 @@ struct BackupWidget: Widget {
 
 @main
 struct BackupWidgetBundle: WidgetBundle {
-    var body: some Widget { BackupWidget() }
+    var body: some Widget {
+        BackupWidget()
+        SessionLiveActivity()
+    }
 }
 
 #Preview("Small", as: .systemSmall) { BackupWidget() } timeline: { BackupEntry(date: Date(), snapshot: BackupProvider.sample) }

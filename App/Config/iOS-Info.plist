@@ -42,6 +42,12 @@
 		<string>amspara</string>
 		<string>sms</string>
 	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Finds the backup session the app put in your calendar, to move it when you change the day or hour.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Puts your monthly backup session in your calendar.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.schabbauer.AMSBackupManager</key>

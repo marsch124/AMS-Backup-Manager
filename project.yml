@@ -26,6 +26,7 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources
+      - path: Widget/SessionActivity.swift   # 0.6: the Live Activity's attributes, shared with the widget
     dependencies:
       - package: BackupCore
       - target: AMSBackupManagerWidget
@@ -68,6 +69,7 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         NSSupportsLiveActivities: true
         NSCalendarsWriteOnlyAccessUsageDescription: Puts your monthly backup session in your calendar.
+        NSCalendarsFullAccessUsageDescription: Finds the backup session the app put in your calendar, to move it when you change the day or hour.
         UILaunchScreen:
           UIColorName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -143,6 +145,7 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSCalendarsWriteOnlyAccessUsageDescription: Puts your monthly backup session in your calendar.
         NSCalendarsUsageDescription: Puts your monthly backup session in your calendar.
+        NSCalendarsFullAccessUsageDescription: Finds the backup session the app put in your calendar, to move it when you change the day or hour.
         NSLocalNetworkUsageDescription: Reads the health of the two disks in your mirror box on your home network.
         NSUbiquitousContainers:
           iCloud.com.schabbauer.AMSBackupManager:

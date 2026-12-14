@@ -14,8 +14,11 @@ struct SessionView: View {
     #endif
     @State private var sheet: SessionSheet?
     @State private var changing: SessionStep?
+    /// 11: reads each step aloud while this page shows.
+    @StateObject private var voice = StepVoice()
+    @State private var practiceNote: String?
 
-    enum SessionSheet: String, Identifiable { case restore, photos, tell; var id: String { rawValue } }
+    enum SessionSheet: String, Identifiable { case restore, photos, tell, skip, review; var id: String { rawValue } }
 
     private var month: String { Rules.monthKey(store.now) }
     private var record: SessionRecord? { store.library.sessions.last { $0.month == month } }
@@ -37,6 +40,8 @@ struct SessionView: View {
                         running(record, wide: wide, width: geo.size.width)
                     } else if let record, let finished = record.finishedAt {
                         finishedPage(record, finished, wide: wide, width: geo.size.width)
+                    } else if let skip = Rules.skip(store.library, month: month) {
+                        skippedPage(skip, wide: wide, width: geo.size.width)
                     } else {
                         startPage(wide: wide, width: geo.size.width)
                     }
@@ -52,8 +57,15 @@ struct SessionView: View {
             case .photos: PhotoExportSheet { mark("photos", done: true) }
             case .tell: TellSheet { mark("tell", done: true); store.update { lib in
                 if let i = lib.sessions.lastIndex(where: { $0.month == month }) { lib.sessions[i].annaTold = true } } }
+            case .skip: SkipSheet(month: month)
+            case .review: YearReviewView(year: reviewYear ?? Rules.calendar.component(.year, from: store.now))
             }
         }
+        // 11 and 19: the step at hand is read aloud and shown on the Lock Screen; both stop when the page goes.
+        .onAppear { follow(nil) }
+        .onChange(of: liveKey) { old, _ in follow(old) }
+        .onChange(of: store.library.settings.readAloud) { _, on in if on { sayCurrent() } else { voice.stop() } }
+        .onDisappear { voice.stop(); SessionLive.end() }
         .confirmationDialog(changing?.title ?? "", isPresented: Binding(get: { changing != nil }, set: { if !$0 { changing = nil } }), titleVisibility: .visible) {
             if let step = changing {
                 Button(record?.later.contains(step.id) == true ? "Do it now" : "Not done after all") { unmark(step.id) }
@@ -63,6 +75,86 @@ struct SessionView: View {
         #if DEBUG
         .onAppear(perform: pictureState)
         #endif
+    }
+
+    // MARK: The step at hand (voice, Lock Screen)
+
+    /// The running session's step at hand; nil when no session runs or every step is handled.
+    private var currentStep: SessionStep? {
+        guard let r = record, r.finishedAt == nil else { return nil }
+        return steps.first { !r.done.contains($0.id) && !r.later.contains($0.id) }
+    }
+
+    /// Changes whenever the Lock Screen card must change: "step|number|total", or "" when no session runs.
+    private var liveKey: String {
+        guard let r = record, r.finishedAt == nil else { return "" }
+        let all = steps
+        let handled = all.filter { r.done.contains($0.id) || r.later.contains($0.id) }.count
+        return "\(currentStep?.id ?? "end")|\(handled)|\(all.count)"
+    }
+
+    private func follow(_ oldKey: String?) {
+        let newStep = liveKey.split(separator: "|").first.map(String.init)
+        let oldStep = oldKey?.split(separator: "|").first.map(String.init)
+        if newStep != oldStep || oldKey == nil { sayCurrent() }
+        // Practice and pictures: no Lock Screen card.
+        guard !store.isSample, let r = record, r.finishedAt == nil else { SessionLive.end(); return }
+        let all = steps
+        let handled = all.filter { r.done.contains($0.id) || r.later.contains($0.id) }.count
+        if let step = currentStep {
+            SessionLive.show(month: month, state: (handled + 1, all.count, step.title, step.symbol))
+        } else {
+            SessionLive.show(month: month, state: (all.count + 1, all.count, "Finish the session", "flag.checkered"))
+        }
+    }
+
+    private func sayCurrent() {
+        guard store.library.settings.readAloud, let step = currentStep else { voice.stop(); return }
+        voice.say(step)
+    }
+
+    private var reviewYear: Int? {
+        #if DEBUG
+        if store.isSample, ProcessInfo.processInfo.arguments.contains("-yearReview") { return 2026 }
+        #endif
+        return Rules.reviewYear(now: store.now)
+    }
+
+    /// The year strip, the yearly review card and the calendar: shown under the start, finished and skipped pages.
+    @ViewBuilder private func yearParts() -> some View {
+        YearStrip()
+        if let y = reviewYear {
+            Button { sheet = .review } label: {
+                HStack(spacing: 10) {
+                    IconTile("sparkles", color: Paint.session, size: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(String(y)) in backups").font(.subheadline.weight(.semibold))
+                        Text("Your year: sessions, tests, exports.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    KeyHint("⌘Y", onColour: false)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).panel(radius: 16)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("y", modifiers: .command)
+            .accessibilityIdentifier("session-year-review")
+        }
+        CalendarCard()
+    }
+
+    /// Two or more months skipped in a row: one calm care line.
+    @ViewBuilder private var skipCare: some View {
+        let n = Rules.skipsInARow(store.library, now: store.now)
+        if n >= 2 {
+            Label(n == 2 ? "Two months skipped. The copies grow older." : "\(n) months skipped. The copies grow older.",
+                  systemImage: "calendar.badge.exclamationmark")
+                .font(.subheadline.weight(.semibold)).partColor(Paint.care)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).panel(radius: 16)
+                .accessibilityIdentifier("session-skip-care")
+        }
     }
 
     // MARK: Two layouts: hero above the rest on the iPhone, hero beside the rest on a wide page
@@ -114,7 +206,16 @@ struct SessionView: View {
             .accessibilityIdentifier("session-start")
             .frame(maxWidth: 320)
             .padding(.top, 18)
+            Button { sheet = .skip } label: {
+                Label("Skip this month", systemImage: "forward.end").font(.footnote.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.85)).padding(.vertical, 6).padding(.horizontal, 12)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+            .accessibilityIdentifier("session-skip")
         } rest: {
+            skipCare
             Text("The steps").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
                 .padding(.leading, 4)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 7), GridItem(.flexible(), spacing: 7)], spacing: 7) {
@@ -133,6 +234,42 @@ struct SessionView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            yearParts()
+        }
+    }
+
+    // MARK: Skipped (17)
+
+    private func skippedPage(_ skip: SessionSkip, wide: Bool, width: CGFloat) -> some View {
+        let s = store.library.settings
+        var next = Rules.nextSession(after: store.now, day: s.sessionDay, hour: s.sessionHour)
+        if Rules.monthKey(next) == month { next = Rules.nextSession(after: next, day: s.sessionDay, hour: s.sessionHour) }
+        let orb: CGFloat = wide ? 230 : min(width * 0.52, 200)
+        return layout(wide: wide) {
+            SessionOrb(marks: [.later], size: orb) {
+                VStack(spacing: 0) {
+                    Image(systemName: "forward.end.fill").font(.system(size: orb * 0.22, weight: .bold))
+                    Text("skipped").font(.subheadline.weight(.semibold)).opacity(0.6)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Skipped this month")
+            heroWords("Skipped: \(skip.reason)", "No reminders this month. Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))).")
+                .accessibilityIdentifier("session-skipped")
+            QuietButton("Do the session after all", symbol: "play.fill", color: .white, onGlass: true) {
+                store.update { lib in
+                    let gone = lib.skips.filter { $0.month == month }.map(\.id)
+                    lib.removed.append(contentsOf: gone)
+                    lib.skips.removeAll { $0.month == month }
+                }
+                Reminders.plan(store: store)
+            }
+            .frame(maxWidth: 320)
+            .padding(.top, 18)
+            .accessibilityIdentifier("session-unskip")
+        } rest: {
+            skipCare
+            yearParts()
         }
     }
 
@@ -208,6 +345,26 @@ struct SessionView: View {
                 QuietButton("Later", symbol: "clock", color: Paint.session, key: .cmd("l")) { mark(step.id, done: false) }
                     .accessibilityIdentifier("session-later")
             }
+            HStack(spacing: 10) {
+                Image(systemName: "speaker.wave.2.fill").partColor(Paint.session).frame(width: 22)
+                Toggle("Read aloud", isOn: Binding(
+                    get: { store.library.settings.readAloud },
+                    set: { on in store.update { $0.settings.readAloud = on; $0.settings.updatedAt = store.now } }))
+                    .toggleStyle(.switch).tint(Paint.session)
+                    .font(.subheadline)
+                    .accessibilityIdentifier("session-read-aloud")
+                if store.library.settings.readAloud {
+                    Button { voice.say(step) } label: {
+                        HStack(spacing: 5) { Label("Say it again", systemImage: "arrow.counterclockwise"); KeyHint("⌘G", onColour: false) }
+                            .font(.footnote.weight(.semibold)).partColor(Paint.session)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(Color.primary.opacity(0.07), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut("g", modifiers: .command)
+                    .accessibilityIdentifier("session-say-again")
+                }
+            }
             if let next {
                 Divider()
                 Label("Then: \(next.title)", systemImage: "arrow.down")
@@ -235,6 +392,7 @@ struct SessionView: View {
                 store.update { lib in
                     if let i = lib.sessions.lastIndex(where: { $0.month == month }) { lib.sessions[i].finishedAt = store.now }
                 }
+                SessionLive.end()
                 Reminders.plan(store: store)
             }
             .accessibilityIdentifier("session-finish")
@@ -307,6 +465,13 @@ struct SessionView: View {
                     QuietButton("Write the message to \(partner)", symbol: "message.fill", color: Paint.partner, key: .cmd("t")) { sheet = .tell }
                         .accessibilityIdentifier("session-tell")
                 }
+                // 16: a short summary into PARAGON's Inbox. PARAGON itself is never touched: the link only opens it.
+                QuietButton("Note it in PARAGON", symbol: "note.text.badge.plus", color: Paint.paragon, key: .cmd("j")) {
+                    if store.isSample { practiceNote = "Not in the practice round: PARAGON is not opened."; return }
+                    if let url = Rules.paragonLink(text: Rules.sessionSummary(store.library, session: record, now: store.now)) { openURL(url) }
+                }
+                .accessibilityIdentifier("session-paragon-note")
+                if let practiceNote { Text(practiceNote).font(.footnote).foregroundStyle(.secondary) }
             }
             if !putOff.isEmpty {
                 Card("Put off for later", symbol: "clock.fill", color: Paint.session) {
@@ -320,6 +485,7 @@ struct SessionView: View {
                 let r = newRecord(); store.update { $0.sessions.append(r) }
             }
             .accessibilityIdentifier("session-again")
+            yearParts()
         }
     }
 
@@ -402,6 +568,13 @@ struct SessionView: View {
         guard store.isSample, record == nil else { return }
         let all = Rules.sessionSteps(store.library, now: store.now)
         guard all.count >= 3 else { return }
+        if args.contains("-skipSheet") { DispatchQueue.main.async { sheet = .skip } }
+        if args.contains("-yearReview") { DispatchQueue.main.async { sheet = .review } }
+        if args.contains("-session-skipped") {
+            let skip = SessionSkip(month: month, reason: "Away", at: store.now)
+            store.update { $0.skips.append(skip) }
+            return
+        }
         if args.contains("-session-running") {
             let r = SessionRecord(month: month, startedAt: store.now, done: [all[0].id, all[2].id], later: [all[1].id], steps: all)
             store.update { $0.sessions.append(r) }

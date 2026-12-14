@@ -21,9 +21,24 @@ enum SampleData {
         let net = BackupCopy(name: "Internet copy", kind: .internet, tool: .backblaze, place: .internet,
                              lastBackup: ago(days: 1), evidence: .told)
         var lib = Library(copies: [box, a, b, clone, net])
-        lib.photoExports = [PhotoExport(date: ago(days: 104), itemCount: 1_240, copyID: a.id)]
-        lib.restoreTests = [RestoreTest(date: ago(days: 18), copyID: a.id, passed: true, compared: true)]
-        lib.sessions = [SessionRecord(month: "2027-02", startedAt: ago(days: 18), finishedAt: ago(days: 18), done: ["restore"], later: [], annaTold: true)]
+        // 0.6: a year of sessions for the year strip and "2026 in backups", with one month skipped (January 2027, away).
+        func day(_ y: Int, _ m: Int, _ d: Int) -> Date { Rules.calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 17, minute: 40))! }
+        let doneDays: [(Int, Int, Int)] = [(2026, 2, 27), (2026, 3, 28), (2026, 4, 27), (2026, 5, 27), (2026, 6, 29), (2026, 8, 3),
+                                           (2026, 8, 27), (2026, 9, 27), (2026, 10, 27), (2026, 11, 27), (2026, 12, 28)]
+        lib.sessions = doneDays.map { y, m, d in
+            SessionRecord(month: String(format: "%04d-%02d", y, m), startedAt: day(y, m, d), finishedAt: day(y, m, d).addingTimeInterval(1_800),
+                          done: ["restore", "swap", "tell"], later: [], annaTold: true)
+        }
+        lib.sessions.append(SessionRecord(month: "2027-02", startedAt: ago(days: 18), finishedAt: ago(days: 18), done: ["restore"], later: [], annaTold: true))
+        lib.skips = [SessionSkip(month: "2027-01", reason: "Away", at: day(2027, 1, 20))]
+        lib.restoreTests = doneDays.enumerated().map { i, d in
+            RestoreTest(date: day(d.0, d.1, d.2), copyID: a.id, passed: true, compared: i % 4 != 1)
+        } + [RestoreTest(date: ago(days: 18), copyID: a.id, passed: true, compared: true)]
+        lib.photoExports = [PhotoExport(date: day(2026, 3, 28), itemCount: 610, copyID: a.id),
+                            PhotoExport(date: day(2026, 6, 29), itemCount: 880, copyID: a.id),
+                            PhotoExport(date: day(2026, 9, 27), itemCount: 1_020, copyID: a.id),
+                            PhotoExport(date: ago(days: 104), itemCount: 1_240, copyID: a.id)]
+        lib.retired = [RetiredDisk(name: "Old swap disk", date: day(2026, 5, 27), erased: true)]
         lib.rescue = Rescue(whereDisks: "Mirror box: hall cupboard. Swap disk at home: desk drawer, blue case. Swap disk at work: locker 12.",
                             whatToDo: "Do nothing in a hurry. The disks are safe as they are. Ask Sam to help set up a new Mac from the mirror box.",
                             whoToCall: "Sam Example, 070-000 00 00", accounts: "Apple account and internet backup: recovery sheets are in the grey folder.")

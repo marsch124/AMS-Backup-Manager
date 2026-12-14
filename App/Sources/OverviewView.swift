@@ -111,8 +111,20 @@ struct OverviewView: View {
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .padding(.top, 3).padding(.horizontal, 8)
 
+        let skipped = done || running ? nil : Rules.skip(lib, month: month)
+        let afterSkip = Rules.monthKey(next) == month ? Rules.nextSession(after: next, day: lib.settings.sessionDay, hour: lib.settings.sessionHour) : next
         Group {
-            if done && !running {
+            if let skipped {
+                // 17: a skipped month is not nagged about.
+                Button { nav.go(.session) } label: {
+                    Label("Skipped: \(skipped.reason) · next \(afterSkip.formatted(.dateTime.day().month(.wide)))", systemImage: "forward.end.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.vertical, 11).frame(maxWidth: .infinity).glass(radius: 24)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("overview-session-skipped")
+            } else if done && !running {
                 Label("This month's session is done · next \(next.formatted(.dateTime.day().month(.wide)))", systemImage: "checkmark.circle.fill")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                     .padding(.vertical, 11).frame(maxWidth: .infinity).glass(radius: 24)

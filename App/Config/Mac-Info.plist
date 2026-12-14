@@ -41,6 +41,12 @@
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Finds the backup session the app put in your calendar, to move it when you change the day or hour.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Puts your monthly backup session in your calendar.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Puts your monthly backup session in your calendar.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Reads the health of the two disks in your mirror box on your home network.</string>
 	<key>NSUbiquitousContainers</key>

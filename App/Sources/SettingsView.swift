@@ -148,6 +148,22 @@ struct SettingsView: View {
         }
     }
 
+    /// One switch in the Session panel, saved at once like Reminders.
+    private func switchRow(_ symbol: String, _ title: String, id: String, _ path: WritableKeyPath<AppSettings, Bool>) -> some View {
+        HStack(spacing: 10) {
+            IconTile(symbol, color: Paint.session, size: 30)
+            Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Toggle(title, isOn: Binding(
+                get: { store.library.settings[keyPath: path] },
+                set: { on in store.update { $0.settings[keyPath: path] = on; $0.settings.updatedAt = store.now } }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(Paint.session)
+                .accessibilityIdentifier(id)
+        }
+    }
+
     private var main: some View {
         PageScroll {
             VStack(spacing: 14) {
@@ -191,6 +207,10 @@ struct SettingsView: View {
                     Text("Three reminders: on the day, 2 days later and 5 days later, then quiet.")
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    // 0.6 session switches.
+                    switchRow("sunset.fill", "The evening before: find your disks", id: "settings-day-before", \.dayBeforeNudge)
+                    switchRow("bag.fill", "Next workday: take the swap disk to work", id: "settings-take-disk", \.takeDiskReminder)
+                    switchRow("speaker.wave.2.fill", "Read the steps aloud", id: "settings-read-aloud", \.readAloud)
                 }
 
                 Card("Names", symbol: "person.2.fill", color: Paint.partner) {
