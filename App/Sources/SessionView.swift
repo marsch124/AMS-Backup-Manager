@@ -523,7 +523,7 @@ struct SessionView: View {
         let marks: [StepMark] = Array(repeating: .done, count: record.done.count) + Array(repeating: .later, count: record.later.count)
         let titles = (record.steps ?? [])
         let putOff = record.later.map { id in titles.first { $0.id == id }?.title ?? id }
-        let partner = store.library.settings.partnerName
+        let partner = store.realSettings.partnerName
         return layout(wide: wide) {
             SessionOrb(marks: marks.isEmpty ? [.done] : marks, size: orb) {
                 VStack(spacing: 0) {
