@@ -311,6 +311,8 @@ final class MacProbe: ObservableObject {
         let url = URL(fileURLWithPath: BackblazeRecord.path)
         guard FileManager.default.fileExists(atPath: url.path) else { return .notFound }
         guard let data = try? Data(contentsOf: url), let date = BackblazeRecord.lastCompleted(data) else { return .unreadable }
+        // A date in the future would stick (dates only move forwards): not trusted.
+        guard date < Date().addingTimeInterval(3_600) else { return .unreadable }
         return .found(date)
     }
 
