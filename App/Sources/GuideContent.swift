@@ -165,8 +165,8 @@ enum Guide {
 
     static let signGroups: [GuideSignGroup] = [
         GuideSignGroup(title: "On Today's card", symbol: "checkmark.shield.fill", colorName: "overview", signs: [
-            GuideSign(kind: .segmentFresh, name: "Green card, Safe", meaning: "Every copy is fresh."),
-            GuideSign(kind: .segmentSoon, name: "Amber card, Nearly safe", meaning: "A copy is due soon or can't be checked."),
+            GuideSign(kind: .segmentFresh, name: "Green card, Safe", meaning: "Every copy is fresh and a restore test proved it."),
+            GuideSign(kind: .segmentSoon, name: "Amber card, Nearly safe", meaning: "A copy is due soon or can't be checked, or nothing is proven yet."),
             GuideSign(kind: .segmentLate, name: "Red card, Needs you", meaning: "A copy is late: do something now."),
             GuideSign(kind: .segmentUnknown, name: "Plain card", meaning: "Not set up yet."),
         ]),

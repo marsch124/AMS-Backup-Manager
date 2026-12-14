@@ -35,10 +35,12 @@ final class SixOneTests: XCTestCase {
 /// 0.6.1: words instead of rings.
 final class VerdictTests: XCTestCase {
     func testVerdict() {
-        XCTAssertEqual(Rules.verdict(fresh: 5, total: 5, anyLate: false).word, "Safe")
-        XCTAssertEqual(Rules.verdict(fresh: 4, total: 5, anyLate: false).word, "Nearly safe")
-        XCTAssertEqual(Rules.verdict(fresh: 4, total: 5, anyLate: true).health, .late)
-        XCTAssertEqual(Rules.verdict(fresh: 0, total: 5, anyLate: false).word, "Needs you")
+        XCTAssertEqual(Rules.verdict(fresh: 5, total: 5, anyLate: false, proven: true).word, "Safe")
+        // All fresh but not proven (no restore test, or dates only on your word): never Safe.
+        XCTAssertEqual(Rules.verdict(fresh: 5, total: 5, anyLate: false, proven: false).word, "Nearly safe")
+        XCTAssertEqual(Rules.verdict(fresh: 4, total: 5, anyLate: false, proven: true).word, "Nearly safe")
+        XCTAssertEqual(Rules.verdict(fresh: 4, total: 5, anyLate: true, proven: true).health, .late)
+        XCTAssertEqual(Rules.verdict(fresh: 0, total: 5, anyLate: false, proven: false).word, "Needs you")
     }
 
     func testSessionWhy() {

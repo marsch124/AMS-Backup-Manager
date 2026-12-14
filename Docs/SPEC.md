@@ -6,8 +6,8 @@ A read-only watcher and guide for one person's backups. It never copies, moves o
 ## Screens and navigation (0.2)
 - **iPhone and iPad**: four tabs: Today, Session, Rescue, More. More holds Copies, Photos, Mirror box and Settings as large rows; each opens as a pushed page with a Back button. Settings is a pushed page (no sheet, no Done button).
 - **Mac**: a side list on the left: Today, Session, Copies, Photos, Mirror box, Rescue, Settings; the version number at its foot. The page title stands large in white above each page except Today. On the Mac, How it works, What's new and Signs open in place inside Settings, with a "Settings" back capsule; Escape goes back.
-- **Today**: one big instrument: "N of M copies fresh" inside a ring with one segment per copy; under it one title, one sentence (the one thing to do) and one main button (start or go on with this month's session, or a quiet "session is done" line). Then the copies as tiles (one row of five on iPhone, a grid on the Mac). "Also waiting for you" lists the restore test, the photo export and device care, only when they need you. A footer says which Mac last checked and when.
-- **A copy's dial** (tap a tile, or the ring): an age dial (age since the last backup against the allowed age, the dark notch is the limit), a status pill, the action line, the facts (what it is, where, who says so, last plugged in, free space) and "Change this copy".
+- **Today** (0.6.1): a verdict card on top: Safe, Nearly safe or Needs you, then "N of M copies fresh" and one sentence (the one thing to do); then one main button (start or go on with this month's session, or a quiet "session is done" line). Then the copies as tiles (two columns on iPhone, a grid on the Mac), each with its age. "Also waiting for you" lists the restore test, the photo export and device care, only when they need you. A footer says which Mac last checked and when.
+- **A copy's dial** (tap a tile, or the verdict card): an age dial (age since the last backup against the allowed age, the dark notch is the limit), a status pill, the action line, the facts (what it is, where, who says so, last plugged in, free space) and "Change this copy".
 - **Session**: one step at a time (see "The session").
 - **Rescue**: see "The rescue page".
 - **Settings**: a panel with three large rows (How it works, What's new, Signs in this app); a Session panel (session day, session hour, reminders switch); a Names panel (your name, partner's name, phone or Apple address); the main button "Change session and names" opens the edit form (Cancel and Save; Escape = Cancel on the Mac); the version line "AMS Backup Manager · Version X (build)" in white under it.
@@ -26,15 +26,19 @@ A read-only watcher and guide for one person's backups. It never copies, moves o
 ## Signs (one meaning each, listed in the app under Settings, Signs in this app)
 | Sign | Meaning |
 |---|---|
-| Ring segment in the copy's colour | That copy is fresh |
-| Dotted amber segment | That copy is due soon |
-| Dotted red segment | That copy is late |
-| Dotted grey segment | Not known, or not set up |
-| Green tick badge on a tile | Fresh |
-| Amber clock badge | Soon |
-| Red cross badge | Late |
-| Grey question mark badge | Not known |
-| A brighter tile | This copy needs you |
+| Green card, Safe (Today) | Every copy is fresh and proven (headline green) |
+| Amber card, Nearly safe | A copy is due soon or can't be checked, or not proven yet |
+| Red card, Needs you | A copy is late, or none is fresh |
+| Plain card | Not set up yet |
+| Age with a tick on a tile | Fresh |
+| Age on amber, clock | Soon |
+| Age on red, cross | Late |
+| Grey, question mark | Not known |
+| A brighter tile, red edge | This copy needs you (red edge = late) |
+| White step-bar piece | Step done |
+| Half-lit outlined piece | The step at hand |
+| Faint piece | Still to do |
+| Dashed piece | Put off for later |
 | Dark notch on a dial | The oldest this backup may get |
 | Seal (checkmark.seal) | Checked by the app (replaces 0.1's eye) |
 | Raised hand | Your word, not proof |
@@ -84,7 +88,7 @@ Worst copy first: if any set-up copy is not Fresh the headline is Soon or Late a
 Status only, through iCloud Drive in the file `library.json`: copies, dates, places, restore results, sessions, rescue page text, settings, and what the Mac last found out. Never file names, never paths from a backup, never file contents. Two devices are merged per record: the newer change wins for copies; lists join by id; removed ids stay removed. A file from a newer format is never overwritten; a file that cannot be read is never overwritten.
 
 ## The session
-- **0.6.1 rings removed**: Today's hero is a verdict card (`Rules.verdict(fresh:total:anyLate:)`: all fresh = Safe/green; any late or none fresh = Needs you/red; else Nearly safe/amber; copies the app can't check count as not fresh), then "N of M copies fresh" and the story sentence; tap opens the focus copy. Copy tiles: 2 columns on iPhone, symbol disc + age capsule (health symbol; coloured when not fresh), name, and the copy's action when not fresh; late = red 2-pt edge. Session hero is `StepBarCard`: "<Month> session" + count ("N steps" / "Step n of N" / "All N handled"), one capsule per step (done solid, now half + outline, todo faint, later dashed), why line `Rules.sessionWhy` (with a swap step: fire/theft/broken disk; else broken disk/mistake) and a note (time, progress or next date). Finished: "Done for <Month>", "d of t done".
+- **0.6.1 rings removed**: Today's hero is a verdict card (`Rules.verdict(fresh:total:anyLate:proven:)`: all fresh and the headline green (restore test passed, swap disks apart, no copy on your word only) = Safe/green; any late or none fresh = Needs you/red; else Nearly safe/amber; copies the app can't check count as not fresh), then "N of M copies fresh" and the story sentence; tap opens the focus copy. Copy tiles: 2 columns on iPhone, symbol disc + age capsule (health symbol; coloured when not fresh), name, and the copy's action when not fresh; late = red 2-pt edge. Session hero is `StepBarCard`: "<Month> session" + count ("N steps" / "Step n of N" / "All N handled"), one capsule per step (done solid, now half + outline, todo faint, later dashed), why line `Rules.sessionWhy` (with a swap step: fire/theft/broken disk; else broken disk/mistake) and a note (time, progress or next date). Finished: "Done for <Month>", "d of t done".
 - **0.6.1**: Back a step (button under the step, swipe right over the step panels, ⌘[ on the Mac) takes the handled step just before the step at hand back (`Rules.previousStep`), so it is the step at hand again; its earlier answer is removed, dates it set stay. The end panel says "N of M done, K put off" (or "All M steps done") and lists put-off steps with Do it now. The message sheet is a text box starting with the app's words; "Back to the app's words" resets it. In practice the message is `Rules.practiceMessage` (says it was practice, nothing checked) with the REAL partner name and number (`Store.realSettings`). Photo exports keep an optional note (`PhotoExport.note`). PARAGON's next-session line ends with PARAGON's date mark `>yyyy-MM-ddTHH:mm`.
 - **How to do it (0.6)**: under the current step a panel lists 3–6 numbered lines (coral circles) for that step, built by `StepHelpRules.help(step:in:)` from the step id and its copy (Time Machine disk, clone disk, mirror box, internet copy, restore, photos, swap, message), plus one wrench line for when it does not work. Shown in the practice round too. Older saved steps get help the same way.
 Monthly on day 27 at 17:00 (day 1 to 28 and the hour can be changed in Settings). Steps are built from the copies set up:
@@ -127,7 +131,7 @@ A glass card on Today shown only when something needs attention, next to the res
 ## In-app guide (Settings)
 - **How it works**: one panel per part (Today, A copy's dial, Session, Copies, Mirror box, Photos, Rescue, Widget): its icon and title, one picture of the real screen (click or tap to see it bigger), and 3 to 5 numbered one-sentence lines that match numbered circles on the picture. Picture asset names: guide-overview, guide-copy, guide-session, guide-disks, guide-box, guide-photos, guide-rescue, guide-widget. A part whose picture is missing shows its lines only.
 - **What's new**: every version, newest first; each with a one-sentence summary and the lists New, Changed and Fixed.
-- **Signs in this app**: the table above, grouped: On the ring, On a copy's tile, On a copy's dial, Who says so, Where a copy is, Buttons.
+- **Signs in this app**: the table above, grouped: On Today's card, On a copy's tile, On a copy's dial, Who says so, Where a copy is, Buttons.
 
 ## Privacy and safety
 - Read-only: nothing on a backup disk is written, moved or removed.

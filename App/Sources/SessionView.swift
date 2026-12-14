@@ -263,7 +263,7 @@ struct SessionView: View {
         let number = min(handled.count + 1, all.count)
         return layout(wide: wide) {
             StepBarCard(title: monthTitle, count: current == nil ? "All \(all.count) handled" : "Step \(number) of \(all.count)", marks: marks,
-                        why: Rules.sessionWhy(all), note: progressWords(record))
+                        why: Rules.sessionWhy(all), note: progressWords(record, all))
                 .accessibilityElement(children: .combine)
                 .accessibilityValue("\(handled.count) of \(all.count) handled")
                 .accessibilityIdentifier("session-progress")
@@ -285,8 +285,9 @@ struct SessionView: View {
         }
     }
 
-    private func progressWords(_ record: SessionRecord) -> String {
-        let d = record.done.count, l = record.later.count
+    private func progressWords(_ record: SessionRecord, _ all: [SessionStep]) -> String {
+        // Count only this session's own steps, so the words always agree with the step bar above.
+        let d = all.filter { record.done.contains($0.id) }.count, l = all.filter { record.later.contains($0.id) }.count
         if d + l == 0 { return "Take your time. One step at a time." }
         let doneWords = d == 1 ? "1 step done" : "\(d) steps done"
         return l == 0 ? "\(doneWords). Going well." : "\(doneWords), \(l) put off for later."
@@ -475,13 +476,18 @@ struct SessionView: View {
 
     private func finishedPage(_ record: SessionRecord, _ finished: Date, wide: Bool, width: CGFloat) -> some View {
         let next = Rules.nextSession(after: store.now, day: store.library.settings.sessionDay, hour: store.library.settings.sessionHour)
-        let marks: [StepMark] = Array(repeating: .done, count: record.done.count) + Array(repeating: .later, count: record.later.count)
+        // The bar follows the record's own steps in order when it kept them; older records fall back to their two lists.
+        let kept = (record.steps ?? []).filter { record.done.contains($0.id) || record.later.contains($0.id) }
+        let marks: [StepMark] = kept.isEmpty
+            ? Array(repeating: .done, count: record.done.count) + Array(repeating: .later, count: record.later.count)
+            : kept.map { record.done.contains($0.id) ? .done : .later }
+        let doneCount = marks.filter { $0 == .done }.count
         let titles = (record.steps ?? [])
         let putOff = record.later.map { id in titles.first { $0.id == id }?.title ?? id }
         let partner = store.realSettings.partnerName
         return layout(wide: wide) {
-            StepBarCard(title: "Done for \(store.now.formatted(.dateTime.month(.wide)))", count: "\(record.done.count) of \(record.done.count + record.later.count) done", marks: marks.isEmpty ? [.done] : marks,
-                        why: Rules.sessionWhy(record.steps ?? []), note: "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(next.formatted(date: .omitted, time: .shortened)).")
+            StepBarCard(title: "Done for \(store.now.formatted(.dateTime.month(.wide)))", count: "\(doneCount) of \(marks.count) done", marks: marks.isEmpty ? [.done] : marks,
+                        why: Rules.sessionWhy(record.steps ?? steps), note: "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(next.formatted(date: .omitted, time: .shortened)).")
                 .accessibilityIdentifier("session-done-card")
             MainButton("Put next in PARAGON", symbol: "tray.and.arrow.down.fill", color: Paint.paragon, key: .cmd("p")) {
                 if store.isSample { practiceNote = "Not in the practice round: PARAGON is not opened."; return }
@@ -493,7 +499,7 @@ struct SessionView: View {
         } rest: {
             Card("This session", symbol: "checklist", color: Paint.session) {
                 FactRow(symbol: "flag.checkered", color: Paint.session, name: "Finished", value: finished.formatted(date: .abbreviated, time: .shortened))
-                FactRow(symbol: "checkmark", color: Paint.session, name: "Steps done", value: "\(record.done.count) of \(record.done.count + record.later.count)")
+                FactRow(symbol: "checkmark", color: Paint.session, name: "Steps done", value: "\(doneCount) of \(marks.count)")
                 FactRow(symbol: "message.fill", color: Paint.partner, name: "\(partner) told", value: record.annaTold ? "Yes" : "Not yet")
                 if !record.annaTold {
                     QuietButton("Write the message to \(partner)", symbol: "message.fill", color: Paint.partner, key: .cmd("t")) { sheet = .tell }

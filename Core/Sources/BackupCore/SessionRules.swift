@@ -218,10 +218,11 @@ public struct Verdict: Equatable, Sendable {
 }
 
 extension Rules {
-    /// All fresh = Safe (green). Any copy late = Needs you (red). Otherwise Nearly safe (amber).
+    /// All fresh AND proven (the headline is green: restore test passed, swap disks apart, no date only on your word) = Safe (green).
+    /// Any copy late, or none fresh = Needs you (red). Otherwise Nearly safe (amber).
     /// Copies the app cannot check count as not fresh, so "Safe" is never said without proof.
-    public static func verdict(fresh: Int, total: Int, anyLate: Bool) -> Verdict {
-        if total > 0 && fresh == total { return Verdict(word: "Safe", health: .good) }
+    public static func verdict(fresh: Int, total: Int, anyLate: Bool, proven: Bool) -> Verdict {
+        if total > 0 && fresh == total && proven && !anyLate { return Verdict(word: "Safe", health: .good) }
         if anyLate || fresh == 0 { return Verdict(word: "Needs you", health: .late) }
         return Verdict(word: "Nearly safe", health: .soon)
     }

@@ -79,7 +79,8 @@ struct OverviewView: View {
                 .padding(.bottom, 10)
         }
         // 0.6.1: words instead of a ring — one verdict, how many copies are fresh, and the one thing to do.
-        let verdict = Rules.verdict(fresh: story.fresh, total: story.total, anyLate: lib.copies.contains { health($0) == .late })
+        let verdict = Rules.verdict(fresh: story.fresh, total: story.total, anyLate: lib.copies.contains { health($0) == .late },
+                                   proven: Rules.headline(lib, now: store.now).health == .good)
         let ready = story.total > 0 && lib.copies.contains { $0.setUp && $0.lastBackup != nil }
         Button {
             if let id = story.focus, let c = lib.copies.first(where: { $0.id == id }) { showing = c }
@@ -182,7 +183,7 @@ struct OverviewView: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(h == .late ? Paint.of(.late) : .clear, lineWidth: 2))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(copy.name), \(AgeWords.line(copy, now: store.now)), \(h.word)")
+        .accessibilityLabel("\(copy.name), \(blind(copy) ? "Can't check" : AgeWords.line(copy, now: store.now)), \(h.word)")
     }
 
     // MARK: Also waiting
