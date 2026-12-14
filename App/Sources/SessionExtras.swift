@@ -60,7 +60,7 @@ import ActivityKit
 
     static var deviceName: String {
         #if os(macOS)
-        return Host.current().localizedName ?? "the Mac"
+        return "the Mac"   // not Host.current(): it can block the main thread for seconds
         #else
         return UIDevice.current.userInterfaceIdiom == .pad ? "the iPad" : "the iPhone"
         #endif
@@ -73,7 +73,8 @@ import ActivityKit
         guard !store.isSample, store.library.calendar == nil, let old = UserDefaults.standard.string(forKey: Self.slotKey) else { return }
         let parts = old.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 2 else { return }
-        store.update { $0.calendar = CalendarMark(day: parts[0], hour: parts[1], device: Self.deviceName, at: store.now) }
+        // Oldest possible time: a real mark from another device (made since 0.6.4) always wins the merge.
+        store.update { $0.calendar = CalendarMark(day: parts[0], hour: parts[1], device: Self.deviceName, at: .distantPast) }
     }
 
     private func remember(_ event: EKEvent, _ store: Store) {
@@ -99,9 +100,10 @@ import ActivityKit
     }
 
     /// Adds the event. Only asks to write, never to read the calendar. Refuses when another device already added it.
-    func add(store: Store) async {
+    /// `again`: the shared mark says it is there, but Update found no event (removed in Calendar), so a fresh one is added.
+    func add(store: Store, again: Bool = false) async {
         guard !store.isSample else { message = "Not in the practice round: your calendar is not touched."; return }
-        if let mark = store.library.calendar {
+        if !again, let mark = store.library.calendar {
             message = "Already in your calendar, added on \(mark.device). Your devices share one calendar, so it is not added again."
             return
         }
@@ -143,10 +145,10 @@ import ActivityKit
             return
         }
         guard let event = find(es, now: store.now) else {
-            // Not found anywhere (removed in Calendar): add a fresh one, once, for all devices.
+            // Not found anywhere (removed in Calendar): add a fresh one; its newer mark replaces the old one on all devices.
+            // (The mark is never set to nil: the merge would bring the other copy's old mark back.)
             UserDefaults.standard.removeObject(forKey: Self.idKey)
-            store.update { $0.calendar = nil }
-            await add(store: store)
+            await add(store: store, again: true)
             return
         }
         fill(event, s, now: store.now)
@@ -187,6 +189,11 @@ struct CalendarCard: View {
                 Label("In your calendar, added on \(store.library.calendar?.device ?? "this device"): " + when.lowercased(), systemImage: "checkmark")
                     .font(.footnote).foregroundStyle(.subtle)
                     .accessibilityIdentifier("session-calendar-done")
+                QuietButton("Not there any more? Check it", symbol: "magnifyingglass", color: Paint.session, key: .cmd("d")) {
+                    Task { await cal.update(store: store) }
+                }
+                .disabled(cal.busy)
+                .accessibilityIdentifier("session-calendar-check")
             }
             if let m = cal.message {
                 Text(m).font(.footnote.weight(.medium)).fixedSize(horizontal: false, vertical: true)

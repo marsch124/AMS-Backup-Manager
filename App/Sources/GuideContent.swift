@@ -225,6 +225,7 @@ enum Guide {
             ],
             fixed: [
                 "Two Backup session events in the calendar when it was added on both the iPhone and the Mac.",
+                "A Backup session removed in the Calendar app can be put back: Not there any more? Check it looks for it and adds it again when it is gone.",
             ]),
         WhatsNewEntry(
             version: "0.6.3", date: "14 Dec 2026",
