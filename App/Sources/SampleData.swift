@@ -43,6 +43,7 @@ enum SampleData {
                             whatToDo: "Do nothing in a hurry. The disks are safe as they are. Ask Sam to help set up a new Mac from the mirror box.",
                             whoToCall: "Sam Example, 070-000 00 00", accounts: "Apple account and internet backup: recovery sheets are in the grey folder.")
         lib.macReport = MacReport(macName: "MacBook Pro", reportedAt: ago(days: 0.05), canReadTimeMachine: true, canReadCloner: true, systemVersion: "26.7", updateWaiting: "macOS 26.8")
+        rescueSamples(&lib, swapA: a.id)   // 0.6 Rescue: key places, a drill, the letter, your-word answers
         return lib
     }()
 
@@ -51,5 +52,20 @@ enum SampleData {
         var lib = library
         lib.sessions = lib.sessions.filter { $0.month != "2027-03" }
         return lib
+    }
+
+    /// 0.6 Rescue page: invented key places, one drill, last year's letter, a few your-word answers.
+    static func rescueSamples(_ lib: inout Library, swapA: UUID) {
+        lib.keyPlaces = [
+            KeyPlace(what: "FileVault recovery key", place: "Grey folder, desk drawer at home", updatedAt: ago(days: 40)),
+            KeyPlace(what: "Backblaze private key", place: "Sealed envelope with Sam Example", updatedAt: ago(days: 40)),
+        ]
+        lib.restoreTests.append(RestoreTest(date: ago(days: 95), copyID: swapA, passed: true, compared: false, folder: true))
+        lib.letterMadeAt = ago(days: 101)
+        lib.wordChecks = [
+            WordCheck(id: WordCheck.Key.iPhoneBackup.rawValue, confirmedAt: ago(days: 6), answer: true),
+            WordCheck(id: WordCheck.Key.oneUnplugged.rawValue, confirmedAt: ago(days: 12), answer: true),
+            WordCheck(id: WordCheck.Key.twoStep.rawValue, confirmedAt: ago(days: 150), answer: true),
+        ]
     }
 }

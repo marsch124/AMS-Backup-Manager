@@ -16,6 +16,7 @@ func rescueText(_ library: Library) -> String {
         part("What to do", r.whatToDo),
         part("Who to call", r.whoToCall),
         part("Accounts and recovery sheets", r.accounts),
+        part("Where the recovery keys are kept", library.keyPlaces.map { "\($0.what): \($0.place)" }.joined(separator: "\n")),
         "Last changed \(f.string(from: r.updatedAt)).",
     ].joined(separator: "\n\n")
 }
@@ -45,12 +46,15 @@ struct RescueView: View {
         content.onAppear { store.practiced("rescue") }
     }
 
+    @State private var guide: RescueGuide?
+
     @ViewBuilder private var content: some View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 heading
 
+                section("For \(partner)", "person.fill")
                 part("Where the disks are", "mappin.and.ellipse", Paint.box, rescue.whereDisks,
                      "Say where each disk lives, for example the hall cupboard.", id: "where")
                 part("What to do", "list.bullet.clipboard.fill", Paint.disks, rescue.whatToDo,
@@ -92,32 +96,75 @@ struct RescueView: View {
 
                 HStack(spacing: 10) {
                     Button { editing = true } label: {
-                        Label("Edit", systemImage: "pencil")
-                            .font(.body.weight(.semibold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .overlay(alignment: .trailing) { KeyHint("⌘E").padding(.trailing, 12) }
-                            .background(.white.opacity(0.24), in: Capsule())
-                            .contentShape(Capsule())
+                        onBackdrop("Edit", "pencil", key: "⌘E")
                     }
                     .buttonStyle(.plain)
                     .keyboardShortcut("e", modifiers: .command)
                     .accessibilityIdentifier("rescue-edit")
 
                     ShareLink(item: rescueText(store.library), subject: Text("If \(owner) is not here")) {
-                        Label("Share or print", systemImage: "square.and.arrow.up")
-                            .font(.body.weight(.semibold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .overlay(alignment: .trailing) { KeyHint("⌘P").padding(.trailing, 12) }
-                            .background(LinearGradient(colors: [Paint.session.opacity(0.85), Paint.session], startPoint: .top, endPoint: .bottom), in: Capsule())
-                            .shadow(color: .black.opacity(0.20), radius: 8, y: 4)
-                            .contentShape(Capsule())
+                        onBackdrop("Send as text", "message.fill", key: "⌘T")
                     }
                     .buttonStyle(.plain)
-                    .keyboardShortcut("p", modifiers: .command)
+                    .keyboardShortcut("t", modifiers: .command)
                     .accessibilityIdentifier("rescue-share")
                 }
-                .padding(.bottom, 8)
-                .id("rescue-end")
+
+                // Pick 20: the printed sheet — the page's one main button.
+                PaperButton(name: "If \(owner) is not here", make: { Paper.rescueSheet($0, now: $1) },
+                            shortcut: "p", identifier: "rescue-sheet") {
+                    Label("Print or save the rescue sheet", systemImage: "printer.fill")
+                        .font(.body.weight(.semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .overlay(alignment: .trailing) { KeyHint("⌘P").padding(.trailing, 12) }
+                        .background(LinearGradient(colors: [Paint.session.opacity(0.85), Paint.session], startPoint: .top, endPoint: .bottom), in: Capsule())
+                        .shadow(color: .black.opacity(0.20), radius: 8, y: 4)
+                        .contentShape(Capsule())
+                }
+                letterPanel
+
+                section("Your word", "hand.raised.fill")
+                VStack(alignment: .leading, spacing: 6) {
+                    RescueWordRow(key: .oneUnplugged, question: "At least one copy is unplugged right now",
+                                  lines: ["The swap disk at work is that copy.", "Asked every month. The app cannot see it."],
+                                  symbol: "cable.connector.slash", color: Paint.care)
+                    Divider()
+                    RescueWordRow(key: .twoStep, question: "Two-step sign-in is on for my Apple Account",
+                                  lines: ["Look in Settings › your name › Sign-In & Security.", "Asked once a year. The app cannot read it."],
+                                  symbol: "lock.shield.fill", color: Paint.overview)
+                    Divider()
+                    RescueWordRow(key: .iPhoneBackup, question: "My iPhone backed up to iCloud in the last week",
+                                  lines: ["Look in Settings › your name › iCloud › iCloud Backup.", "Asked every month. The app cannot read it."],
+                                  symbol: "iphone", color: Paint.photos)
+                    Divider()
+                    RescueWordRow(key: .iPadBackup, question: "My iPad backed up to iCloud in the last week",
+                                  lines: ["Look in Settings › your name › iCloud › iCloud Backup.", "Asked every month. The app cannot read it."],
+                                  symbol: "ipad", color: Paint.disks)
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
+                .accessibilityIdentifier("rescue-yourword")
+
+                section("When something happens", "exclamationmark.bubble.fill")
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach([RescueGuide.stolen, .ransomware, .newMac, .retire]) { g in
+                        GuideRow(guide: g) { guide = $0 }
+                        if g != .retire { Divider() }
+                    }
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
+
+                section("Keys", "key.fill")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Write only WHERE it is, never the key itself.").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    KeyPlacesList()
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
+                .accessibilityIdentifier("rescue-keys")
+
+                section("Drill", "folder.fill.badge.questionmark")
+                drillPanel
+                    .padding(.bottom, 8)
+                    .id("rescue-end")
             }
             .pagePadding()
             .frame(maxWidth: 600).frame(maxWidth: .infinity)
@@ -128,6 +175,96 @@ struct RescueView: View {
         #endif
         }
         .sheet(isPresented: $editing) { RescueEditView() }
+        .sheet(item: $guide) { RescueGuidePage(guide: $0) }
+    }
+
+    private var partner: String { store.library.settings.partnerName.isEmpty ? "your partner" : store.library.settings.partnerName }
+
+    /// A white heading on the backdrop that starts a group of panels.
+    private func section(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.title3.weight(.bold)).foregroundStyle(.white)
+            .padding(.top, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func onBackdrop(_ title: String, _ symbol: String, key: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.body.weight(.semibold)).foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .overlay(alignment: .trailing) { KeyHint(key).padding(.trailing, 12) }
+            .background(.white.opacity(0.24), in: Capsule())
+            .contentShape(Capsule())
+    }
+
+    /// A quiet capsule in a part's colour, inside a white panel.
+    private func quiet(_ title: String, _ symbol: String, _ color: Color, key: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(.semibold)).partColor(color)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .overlay(alignment: .trailing) { KeyHint(key, onColour: false).padding(.trailing, 12) }
+            .background(color.opacity(0.13), in: Capsule())
+            .contentShape(Capsule())
+    }
+
+    // MARK: Pick 50: the yearly letter
+
+    private var letterPanel: some View {
+        let made = store.library.letterMadeAt
+        let due = RescueRules.letterDue(store.library, now: store.now)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                IconTile("envelope.fill", color: Paint.partner, size: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("A yearly letter for \(partner)").font(.subheadline.weight(.semibold))
+                    Text(made.map { "Made \(dateText($0))" + (due ? " · time for this year's" : " · next one in December") }
+                         ?? "Not made yet · a short printed letter: what, where, who to call")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("rescue-letter-status")
+                }
+            }
+            PaperButton(name: "Letter for \(partner)", make: { Paper.letter($0, now: $1) },
+                        made: { [store] in if !store.isSample { let now = store.now; store.update { $0.letterMadeAt = now } } },
+                        shortcut: "l", identifier: "rescue-letter") {
+                quiet("Make this year's letter", "envelope.open.fill", Paint.partner, key: "⌘L")
+            }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
+    }
+
+    // MARK: Pick 21: the yearly folder drill
+
+    private var drillPanel: some View {
+        let last = RescueRules.lastDrill(store.library)
+        let due = RescueRules.drillDue(store.library, now: store.now)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                IconTile("folder.fill.badge.questionmark", color: Paint.restore, size: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Bring a whole folder back, once a year").font(.subheadline.weight(.semibold))
+                    if let last {
+                        let copy = store.library.copies.first { $0.id == last.copyID }?.name
+                        Text("Last: \(dateText(last.date))" + (copy.map { " from \($0)" } ?? "") + (last.passed ? " · it came back" : " · it did not come back"))
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("rescue-drill-last")
+                        Label(last.compared ? "Checked by the app" : "Your word", systemImage: last.compared ? "checkmark.seal.fill" : "hand.raised.fill")
+                            .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    } else {
+                        Text("Not done yet.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Text(due ? "Due now." : "Next one by \(dateText(RescueRules.nextDrill(store.library) ?? store.now)).")
+                        .font(.footnote.weight(.semibold)).partColor(Paint.restore)
+                        .accessibilityIdentifier("rescue-drill-due")
+                }
+            }
+            Button { guide = .drill } label: {
+                quiet("Start the yearly drill", "play.fill", Paint.restore, key: "⌘D")
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("d", modifiers: .command)
+            .accessibilityIdentifier("rescue-drill")
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
     }
 
     private var heading: some View {
