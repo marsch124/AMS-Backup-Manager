@@ -8,88 +8,179 @@ struct GuidePart: Identifiable {
     let colorName: String
     /// Asset name of the picture; shown only when the image exists.
     let picture: String
-    /// Line 1 matches circle 1 on the picture.
+    /// One sentence each. Line 1 matches circle 1 on the picture.
     let lines: [String]
+}
+
+/// A sign is drawn with the app's own parts; `kind` says which drawing.
+struct GuideSign: Identifiable {
+    enum Kind: String {
+        case segmentFresh, segmentSoon, segmentLate, segmentUnknown
+        case badgeFresh, badgeSoon, badgeLate, badgeUnknown, brightTile
+        case notch, seal, hand
+        case home, work, internet
+        case mainButton
+    }
+    let kind: Kind
+    let name: String
+    let meaning: String
+    var id: String { kind.rawValue }
+}
+
+struct GuideSignGroup: Identifiable {
+    let title: String
+    let symbol: String
+    let colorName: String
+    let signs: [GuideSign]
+    var id: String { title }
+}
+
+struct WhatsNewEntry: Identifiable {
+    let version: String
+    let date: String
+    /// One sentence that sums the version up.
+    let summary: String
+    let new: [String]
+    let changed: [String]
+    let fixed: [String]
+    var id: String { version }
 }
 
 enum Guide {
     static let parts: [GuidePart] = [
-        GuidePart(id: "overview", title: "Overview", symbol: "gauge.with.dots.needle.67percent", colorName: "overview", picture: "guide-overview", lines: [
-            "The big card says in one line if your copies are safe.",
-            "The Proven card shows when a file last really came back.",
-            "Each copy has a row with a word: Fresh, Soon, Late or Not known.",
-            "A late copy says in red what to do next.",
-            "The card Only for your devices shows what needs care."
+        GuidePart(id: "overview", title: "Today", symbol: "gauge.with.needle.fill", colorName: "overview", picture: "guide-overview", lines: [
+            "The big ring says how many of your copies are fresh, for example 4 of 5.",
+            "The ring has one piece per copy: coloured when fresh, dotted when not.",
+            "One sentence below says the one thing to do now.",
+            "The coral button starts this month's session.",
+            "The tiles are your copies; a brighter tile needs you.",
+        ]),
+        GuidePart(id: "copy", title: "A copy's dial", symbol: "gauge.with.dots.needle.67percent", colorName: "disks", picture: "guide-copy", lines: [
+            "Tap a tile to open that copy's own dial.",
+            "The coloured arc is the copy's age since its last backup.",
+            "The dark notch is the oldest the backup may get.",
+            "The facts below say where the copy is and who says so.",
         ]),
         GuidePart(id: "session", title: "Session", symbol: "checklist", colorName: "session", picture: "guide-session", lines: [
-            "Once a month the app lists the steps and how long they take.",
-            "Each step says what to plug in or look at.",
-            "One step brings a single file back from a copy and compares it.",
-            "One step packs a swap disk to take back to work.",
-            "At the end one tap prepares a message to your partner."
+            "Once a month the session shows one step at a time.",
+            "Each step says what to plug in or look at, and how long it takes.",
+            "One step brings a single file back and the Mac compares it.",
+            "Later puts a step off; it then waits on the Today page.",
+            "At the end one tap prepares a message to your partner.",
         ]),
-        GuidePart(id: "disks", title: "Disks", symbol: "externaldrive.fill", colorName: "disks", picture: "guide-disks", lines: [
-            "Here are your five copies: mirror box, two swap disks, full clone, internet copy.",
-            "Each shows its last backup and where it is.",
-            "A small eye or hand says if the app checked it or you told it.",
-            "Tap a copy to change its place or tell the app a date."
+        GuidePart(id: "disks", title: "Copies", symbol: "externaldrive.fill", colorName: "disks", picture: "guide-disks", lines: [
+            "Every copy is listed with its age and where it is.",
+            "On the Mac the page also shows what this Mac can see right now.",
+            "Full Disk Access is switched on once, so the app can read Time Machine's dates.",
+            "Carbon Copy Cloner leaves a small note after each run, so the clone's date is checked too.",
+        ]),
+        GuidePart(id: "box", title: "Mirror box", symbol: "externaldrive.fill.badge.wifi", colorName: "box", picture: "guide-box", lines: [
+            "This page is ready for the health of the two disks in the Synology box.",
+            "Connect it once the box is at home.",
+            "Then it shows each disk's health and temperature.",
         ]),
         GuidePart(id: "photos", title: "Photos", symbol: "photo.fill.on.rectangle.fill", colorName: "photos", picture: "guide-photos", lines: [
-            "Every quarter your photos are exported to a disk.",
-            "The card shows when the last export was.",
+            "Every three months your photos are exported to a disk.",
+            "The page shows when the last export was.",
             "The steps say how to export in the Photos app.",
-            "Tap Note an export when the export is finished."
+            "Tap Note an export when it is finished.",
         ]),
         GuidePart(id: "rescue", title: "Rescue", symbol: "lifepreserver.fill", colorName: "rescue", picture: "guide-rescue", lines: [
             "This page is for the person who helps when you are not there.",
-            "It says where the disks are and what to do.",
-            "It lists who to call and where recovery sheets are kept.",
+            "It says where the disks are, what to do and who to call.",
+            "On iPhone a Call button rings the number written there.",
             "Never write passwords or keys here.",
-            "Share or print it, and check it again every six months."
+            "Share or print it, and check it again every six months.",
         ]),
-        GuidePart(id: "care", title: "Only for your devices", symbol: "exclamationmark.shield.fill", colorName: "care", picture: "guide-care", lines: [
-            "This card appears only when something needs you.",
-            "It can say an Apple update is waiting.",
-            "It can say a disk is five years old or more."
+        GuidePart(id: "widget", title: "Widget", symbol: "square.grid.2x2.fill", colorName: "overview", picture: "guide-widget", lines: [
+            "Add the widget to your iPhone's Home Screen.",
+            "It shows the headline, for example 4 of 5 copies fresh.",
+            "Tap it to open the Today page.",
         ]),
     ]
 
-    static let signs: [(symbol: String, colorName: String, meaning: String)] = [
-        ("checkmark.circle.fill", "good", "Green tick: fresh. The last backup is recent enough."),
-        ("clock.fill", "soon", "Amber clock: soon. It is getting old, plan to refresh it."),
-        ("xmark.circle.fill", "late", "Red cross: late. It is too old, do something now."),
-        ("questionmark.circle.fill", "unknown", "Grey question mark: not known. Not set up, or no date yet."),
-        ("eye.fill", "overview", "Eye: checked by the app. The Mac read this date itself."),
-        ("hand.raised.fill", "session", "Hand: you told us. The date is your word, not proof."),
-        ("house.fill", "disks", "At home: the disk is in your home."),
-        ("building.2.fill", "rescue", "At work: the disk is at your workplace."),
-        ("cloud.fill", "overview", "On the internet: the copy is held online."),
-        ("square.fill", "overview", "Blue tile: Overview."),
-        ("square.fill", "session", "Coral tile: Session."),
-        ("square.fill", "disks", "Violet tile: Disks."),
-        ("square.fill", "photos", "Pink tile: Photos."),
-        ("square.fill", "rescue", "Brown tile: Rescue."),
-        ("square.fill", "settings", "Slate tile: Settings."),
+    static let signGroups: [GuideSignGroup] = [
+        GuideSignGroup(title: "On the ring", symbol: "circle.dashed", colorName: "overview", signs: [
+            GuideSign(kind: .segmentFresh, name: "A piece in the copy's colour", meaning: "That copy is fresh."),
+            GuideSign(kind: .segmentSoon, name: "Dotted amber", meaning: "That copy is due soon."),
+            GuideSign(kind: .segmentLate, name: "Dotted red", meaning: "That copy is late."),
+            GuideSign(kind: .segmentUnknown, name: "Dotted grey", meaning: "Not known, or not set up yet."),
+        ]),
+        GuideSignGroup(title: "On a copy's tile", symbol: "square.grid.3x1.below.line.grid.1x2.fill", colorName: "disks", signs: [
+            GuideSign(kind: .badgeFresh, name: "Green tick", meaning: "Fresh: the last backup is recent enough."),
+            GuideSign(kind: .badgeSoon, name: "Amber clock", meaning: "Soon: plan to refresh it."),
+            GuideSign(kind: .badgeLate, name: "Red cross", meaning: "Late: do something now."),
+            GuideSign(kind: .badgeUnknown, name: "Grey question mark", meaning: "Not known: no date yet, or not set up."),
+            GuideSign(kind: .brightTile, name: "A brighter tile", meaning: "This copy needs you."),
+        ]),
+        GuideSignGroup(title: "On a copy's dial", symbol: "gauge.with.dots.needle.67percent", colorName: "disks", signs: [
+            GuideSign(kind: .notch, name: "The dark notch", meaning: "The oldest this backup may get."),
+        ]),
+        GuideSignGroup(title: "Who says so", symbol: "person.fill.questionmark", colorName: "session", signs: [
+            GuideSign(kind: .seal, name: "Seal", meaning: "Checked by the app: the Mac read the date itself."),
+            GuideSign(kind: .hand, name: "Raised hand", meaning: "Your word: you told the app, it is not proof."),
+        ]),
+        GuideSignGroup(title: "Where a copy is", symbol: "mappin.and.ellipse", colorName: "rescue", signs: [
+            GuideSign(kind: .home, name: "House", meaning: "At home."),
+            GuideSign(kind: .work, name: "Office building", meaning: "At work."),
+            GuideSign(kind: .internet, name: "Cloud", meaning: "Kept on the internet."),
+        ]),
+        GuideSignGroup(title: "Buttons", symbol: "hand.tap.fill", colorName: "photos", signs: [
+            GuideSign(kind: .mainButton, name: "The coral capsule", meaning: "The main thing to do on this page."),
+        ]),
     ]
 
-    static let whatsNew: [(version: String, date: String, items: [String])] = [
-        ("0.1", "14 Dec 2026", [
-            "First version of AMS Backup Manager for Mac, iPhone and iPad.",
-            "It only watches and guides. It never copies, moves or removes anything on your disks.",
-            "Five copies are tracked: mirror box, swap disk A, swap disk B, full clone of the Mac, internet copy.",
-            "The mirror box and the internet copy start as Not set up, until you have them.",
-            "Every copy is Fresh, Soon, Late or Not known, with its own age limits in days.",
-            "The big card is green only when every copy is fresh, a file came back and the Mac compared it within 35 days, the swap disks are in different places, and the dates were checked by the app itself.",
-            "A date that is only your word shows a hand and keeps the big card amber.",
-            "A monthly session on the 27th at 17:00 guides you step by step, with reminders on the day, 2 days later and 5 days later, then quiet.",
-            "Every session brings one file back as a restore test.",
-            "Photos are exported to a disk every quarter, and the app reminds you.",
-            "After a session one tap prepares a message to your partner that says what is fresh and what was not checked.",
-            "The next session can be put into PARAGON as an Inbox task with one tap.",
-            "A rescue page, If you are not here, can be shared or printed.",
-            "The Mac needs Full Disk Access once, to read Time Machine's own record. Without it Time Machine rows say Can't check.",
-            "Limit: the app cannot yet read Carbon Copy Cloner's history, so the clone's date is your word; the app does see when the clone disk was plugged in.",
-            "Limits: disk health of USB disks cannot be read, and the internet copy holds only photos whose originals are downloaded on that Mac.",
-        ]),
+    static let whatsNew: [WhatsNewEntry] = [
+        WhatsNewEntry(
+            version: "0.2", date: "14 Dec 2026",
+            summary: "A completely new look, fewer tabs, and more dates checked by the app itself.",
+            new: [
+                "A colour backdrop behind every page, with the content on light panels (dark panels by night).",
+                "The Today page has one big instrument: a ring that says, for example, \"4 of 5 copies fresh\".",
+                "The ring has one piece per copy: in the copy's own colour when it is fresh, dotted when it is not.",
+                "Under the ring: one sentence with the one thing to do, and one button to start the session.",
+                "Your copies are tiles under the ring; a tile that needs you is brighter.",
+                "Tap a tile to see that copy's own dial: its age against the oldest it may get.",
+                "On the Mac a one-time Full Disk Access step, so the app reads Time Machine's dates itself.",
+                "Carbon Copy Cloner's date now comes from a small note the clone task writes after each run, so it reads \"Checked by the app\".",
+                "A Mirror box page, ready for the health of the Synology box's two disks; you connect it once the box is there.",
+                "An iPhone widget that shows the headline on your Home Screen.",
+                "On iPhone a Call button on the Rescue page when a phone number is written under Who to call.",
+                "Signs in this app now draws every mark the way it looks in the app.",
+            ],
+            changed: [
+                "iPhone tabs: before five (Overview, Session, Disks, Photos, Rescue); now four: Today, Session, Rescue and More.",
+                "More holds Copies, Photos, Mirror box and Settings.",
+                "Settings: before a separate sheet with a Done button; now a page under More on iPhone, and in the side list on the Mac.",
+                "The session: before a long list of every step; now one step at a time.",
+                "The Rescue page: before small cards in one brown; now a calm page with large text, one colour per part and two equal buttons.",
+                "Health pills are quieter: a soft tint behind a symbol and a word.",
+                "The eye for \"checked by the app\" is now a seal.",
+                "How it works: before long cards; now one picture and a few one-sentence lines per part.",
+            ],
+            fixed: [
+                "The crooked arrows next to \"what to do\" lines are gone; the arrow now sits on the text's own line.",
+                "0.1's TestFlight copy could not read Time Machine's dates; after the Full Disk Access step it can.",
+                "The clone's date was only your word in 0.1; it is now checked by the app.",
+            ]),
+        WhatsNewEntry(
+            version: "0.1", date: "14 Dec 2026",
+            summary: "First version for Mac, iPhone and iPad; it only watches and guides.",
+            new: [
+                "It never copies, moves or removes anything on your disks.",
+                "Five copies are tracked: mirror box, swap disk A, swap disk B, full clone of the Mac, internet copy.",
+                "The mirror box and the internet copy start as Not set up, until you have them.",
+                "Every copy is Fresh, Soon, Late or Not known, with its own age limits in days.",
+                "The headline is green only when every copy is fresh, a file came back and was compared within 35 days, the swap disks are in different places, and the dates were checked by the app.",
+                "A date that is only your word shows a hand and keeps the headline amber.",
+                "A monthly session on the 27th at 17:00, with reminders on the day, 2 days later and 5 days later, then quiet.",
+                "Every session brings one file back as a restore test.",
+                "Photos are exported to a disk every quarter, and the app reminds you.",
+                "After a session one tap prepares a message to your partner.",
+                "The next session can be put into PARAGON's Inbox with one tap.",
+                "A rescue page, If you are not here, can be shared or printed.",
+            ],
+            changed: [],
+            fixed: []),
     ]
 }

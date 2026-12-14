@@ -14,6 +14,7 @@ func guideColor(_ name: String) -> Color {
     case "disks": return Paint.disks
     case "photos": return Paint.photos
     case "rescue": return Paint.rescue
+    case "box": return Paint.box
     case "care": return Paint.care
     case "settings": return Paint.settings
     case "good": return Paint.of(Health.good)
@@ -34,100 +35,207 @@ private enum PlatformImage {
     }
 }
 
+/// A scroll page. In debug builds "-at <id>" (or "-bottom") opens it scrolled to that place, for pictures.
+struct PageScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    content
+                    Color.clear.frame(height: 1).id("end")
+                }
+            }
+            #if DEBUG
+            .onAppear {
+                let args = ProcessInfo.processInfo.arguments
+                var target: String?
+                if args.contains("-bottom") { target = "end" }
+                if let i = args.firstIndex(of: "-at"), i + 1 < args.count { target = args[i + 1] }
+                if let target { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { proxy.scrollTo(target, anchor: target == "end" ? .bottom : .top) } }
+            }
+            #endif
+        }
+    }
+}
+
 private func hourText(_ h: Int) -> String { String(format: "%02d:00", h) }
 
 // MARK: Settings
 
+/// The three guide pages reached from Settings.
+enum GuidePage: String, Identifiable, Hashable {
+    case how, new, signs
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .how: return "How it works"
+        case .new: return "What's new"
+        case .signs: return "Signs in this app"
+        }
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject var store: Store
     @State private var editing = false
+    @State private var open: GuidePage? = SettingsView.startPage
+
+    /// "-guide how|new|signs" opens a guide page directly (pictures only).
+    private static var startPage: GuidePage? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-guide"), i + 1 < args.count { return GuidePage(rawValue: args[i + 1]) }
+        #endif
+        return nil
+    }
 
     private var settings: AppSettings { store.library.settings }
 
     private var versionText: String {
         let info = Bundle.main.infoDictionary
-        let v = info?["CFBundleShortVersionString"] as? String ?? "0.1"
+        let v = info?["CFBundleShortVersionString"] as? String ?? "0.2"
         let b = info?["CFBundleVersion"] as? String ?? "1"
-        return "Version \(v) (\(b))"
+        return "AMS Backup Manager · Version \(v) (\(b))"
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 6) {
-                    NavigationLink { GuideView() } label: {
-                        row("book.fill", Paint.overview, "How it works", "A picture guide to the whole app")
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("settings-how-it-works")
-                    NavigationLink { WhatsNewView() } label: {
-                        row("sparkles", Paint.session, "What's new", "Every version, newest first")
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("settings-whats-new")
-                    NavigationLink { GuideView(startAtSigns: true) } label: {
-                        row("signpost.right.fill", Paint.disks, "Signs in this app", "What every mark and colour means")
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("settings-signs")
-
-                    Card("Session", symbol: "calendar", color: Paint.session) {
-                        Button { editing = true } label: {
-                            row("calendar", Paint.session, "Session day", "Day \(settings.sessionDay) of each month", chevron: false)
-                        }.buttonStyle(.plain).accessibilityIdentifier("settings-session-day")
-                        Button { editing = true } label: {
-                            row("clock.fill", Paint.session, "Session hour", hourText(settings.sessionHour), chevron: false)
-                        }.buttonStyle(.plain).accessibilityIdentifier("settings-session-hour")
-                        HStack(spacing: 8) {
-                            IconTile("bell.fill", color: Paint.care, size: 30)
-                            Toggle("Reminders", isOn: Binding(
-                                get: { store.library.settings.remindersOn },
-                                set: { on in store.update { $0.settings.remindersOn = on; $0.settings.updatedAt = store.now } }))
-                                .font(.subheadline)
-                                .accessibilityIdentifier("settings-reminders")
-                        }
-                        Text("Three reminders: on the day, 2 days later and 5 days later. Then quiet.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-
-                    Card("Names", symbol: "person.2.fill", color: Paint.partner) {
-                        Button { editing = true } label: {
-                            row("person.fill", Paint.overview, "Your name", settings.ownerName.isEmpty ? "Not set" : settings.ownerName, chevron: false)
-                        }.buttonStyle(.plain).accessibilityIdentifier("settings-owner-name")
-                        Button { editing = true } label: {
-                            row("heart.fill", Paint.partner, "Partner's name", settings.partnerName.isEmpty ? "Not set" : settings.partnerName, chevron: false)
-                        }.buttonStyle(.plain).accessibilityIdentifier("settings-partner-name")
-                        Button { editing = true } label: {
-                            row("phone.fill", Paint.photos, "Phone or Apple address", settings.partnerAddress.isEmpty ? "Not set" : settings.partnerAddress, chevron: false)
-                        }.buttonStyle(.plain).accessibilityIdentifier("settings-partner-address")
-                        Text("Used only to open a ready message. The app never sends anything by itself.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-
-                    MainButton("Change session and names", symbol: "pencil", color: Paint.settings) { editing = true }
-                        .accessibilityIdentifier("settings-edit")
-
-                    Text(versionText)
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 4)
-                        .accessibilityIdentifier("settings-version")
+        #if os(macOS)
+        // The Mac page has no navigation bar: a guide page opens in place, with its own way back.
+        VStack(spacing: 0) {
+        if let open {
+            VStack(alignment: .leading, spacing: 6) {
+                Button { self.open = nil } label: {
+                    Label("Settings", systemImage: "chevron.left")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.white.opacity(0.18), in: Capsule())
+                        .contentShape(Capsule())
                 }
-                .pagePadding()
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("guide-back")
+                Text(open.title).font(.title2.weight(.bold)).foregroundStyle(.white)
             }
-            .navigationTitle("Settings")
+            .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 4)
+            .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
+            guidePage(open)
+        } else {
+            main
+        }
+        }
+        #else
+        main
+            .navigationDestination(item: $open) { page in
+                guidePage(page)
+                    .backdrop()
+                    .navigationTitle(page.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .toolbarColorScheme(.dark, for: .navigationBar)
+            }
+        #endif
+    }
+
+    @ViewBuilder private func guidePage(_ page: GuidePage) -> some View {
+        switch page {
+        case .how: GuideView()
+        case .new: WhatsNewView()
+        case .signs: SignsView()
+        }
+    }
+
+    private var main: some View {
+        PageScroll {
+            VStack(spacing: 14) {
+                VStack(spacing: 0) {
+                    guideRow(.how, "book.fill", Paint.overview, "A picture guide, read in a minute")
+                        .accessibilityIdentifier("settings-how-it-works")
+                    Divider().padding(.leading, 64)
+                    guideRow(.new, "sparkles", Paint.photos, "Every version, newest first")
+                        .accessibilityIdentifier("settings-whats-new")
+                    Divider().padding(.leading, 64)
+                    guideRow(.signs, "signpost.right.fill", Paint.disks, "What every mark and colour means")
+                        .accessibilityIdentifier("settings-signs")
+                }
+                .padding(.vertical, 4)
+                .panel()
+
+                Card("Session", symbol: "calendar", color: Paint.session) {
+                    Button { editing = true } label: {
+                        FactRow(symbol: "calendar", color: Paint.session, name: "Session day", value: "Day \(settings.sessionDay) of each month")
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("settings-session-day")
+                    Button { editing = true } label: {
+                        FactRow(symbol: "clock.fill", color: Paint.session, name: "Session hour", value: hourText(settings.sessionHour))
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("settings-session-hour")
+                    HStack(spacing: 10) {
+                        IconTile("bell.fill", color: Paint.care, size: 30)
+                        Text("Reminders").font(.subheadline)
+                        Spacer(minLength: 4)
+                        Toggle("Reminders", isOn: Binding(
+                            get: { store.library.settings.remindersOn },
+                            set: { on in store.update { $0.settings.remindersOn = on; $0.settings.updatedAt = store.now } }))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .tint(Paint.care)
+                            .accessibilityIdentifier("settings-reminders")
+                    }
+                    Text("Three reminders: on the day, 2 days later and 5 days later, then quiet.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Card("Names", symbol: "person.2.fill", color: Paint.partner) {
+                    Button { editing = true } label: {
+                        FactRow(symbol: "person.fill", color: Paint.overview, name: "Your name", value: settings.ownerName.isEmpty ? "Not set" : settings.ownerName)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("settings-owner-name")
+                    Button { editing = true } label: {
+                        FactRow(symbol: "heart.fill", color: Paint.partner, name: "Partner's name", value: settings.partnerName.isEmpty ? "Not set" : settings.partnerName)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("settings-partner-name")
+                    Button { editing = true } label: {
+                        FactRow(symbol: "message.fill", color: Paint.photos, name: "Phone or Apple address", value: settings.partnerAddress.isEmpty ? "Not set" : settings.partnerAddress)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("settings-partner-address")
+                    Text("Used only to open a ready message; the app never sends anything by itself.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                MainButton("Change session and names", symbol: "pencil", color: Paint.session) { editing = true }
+                    .frame(maxWidth: 340)
+                    .accessibilityIdentifier("settings-edit")
+
+                Text(versionText)
+                    .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 8)
+                    .accessibilityIdentifier("settings-version")
+            }
+            .pagePadding()
+            .frame(maxWidth: 600).frame(maxWidth: .infinity)
         }
         .sheet(isPresented: $editing) { SettingsEditView() }
     }
 
-    private func row(_ symbol: String, _ color: Color, _ title: String, _ detail: String, chevron: Bool = true) -> some View {
-        HStack(spacing: 8) {
-            IconTile(symbol, color: color, size: 30)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.body)
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
+    private func guideRow(_ page: GuidePage, _ symbol: String, _ color: Color, _ detail: String) -> some View {
+        Button { open = page } label: {
+            HStack(spacing: 12) {
+                IconTile(symbol, color: color, size: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(page.title).font(.headline)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
             }
-            Spacer(minLength: 4)
-            if chevron { Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary) }
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
     }
 }
 
@@ -198,72 +306,65 @@ struct SettingsEditView: View {
 // MARK: How it works
 
 struct GuideView: View {
-    var startAtSigns = false
     @State private var bigPicture: GuidePart?
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Guide.parts) { part in
-                        partView(part)
-                    }
-                    signsView.id("signs")
-                }
-                .pagePadding()
+        PageScroll {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("One picture and a few lines per part; the numbers match the circles on the picture.")
+                    .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.88))
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(Guide.parts) { part in partView(part).id(part.id) }
             }
-            .onAppear { if startAtSigns { proxy.scrollTo("signs", anchor: .top) } }
+            .pagePadding()
+            .frame(maxWidth: 600).frame(maxWidth: .infinity)
         }
-        .navigationTitle(startAtSigns ? "Signs in this app" : "How it works")
         .sheet(item: $bigPicture) { part in PictureSheet(part: part) }
     }
 
     private func partView(_ part: GuidePart) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(part.title, systemImage: part.symbol)
-                .font(.headline).foregroundStyle(guideColor(part.colorName))
+        let color = guideColor(part.colorName)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                IconTile(part.symbol, color: color, size: 34)
+                Text(part.title).font(.title3.weight(.semibold)).partColor(color)
+            }
             if let image = PlatformImage.named(part.picture) {
                 Button { bigPicture = part } label: {
                     image.resizable().scaledToFit()
-                        .frame(maxHeight: 220)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .frame(maxHeight: 240)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 1))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(part.title) picture, tap to enlarge")
+                .accessibilityLabel("\(part.title) picture, tap to see it bigger")
                 .accessibilityIdentifier("guide-picture-\(part.id)")
+                #if os(macOS)
+                Label("Click the picture to see it bigger", systemImage: "arrow.up.left.and.arrow.down.right")
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                #else
+                Label("Tap the picture to see it bigger", systemImage: "arrow.up.left.and.arrow.down.right")
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                #endif
             }
-            ForEach(Array(part.lines.enumerated()), id: \.offset) { index, line in
-                HStack(alignment: .top, spacing: 6) {
-                    Text("\(index + 1)")
-                        .font(.caption2.weight(.bold)).foregroundStyle(.white)
-                        .frame(width: 18, height: 18)
-                        .background(guideColor(part.colorName), in: Circle())
-                    Text(line).font(.subheadline)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(part.lines.enumerated()), id: \.offset) { index, line in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("\(index + 1)")
+                            .font(.caption.weight(.bold)).foregroundStyle(.white)
+                            .frame(width: 20, height: 20)
+                            .background(color, in: Circle())
+                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+                        Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
         }
-        .padding(8)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(guideColor(part.colorName).opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .panel()
         .accessibilityIdentifier("guide-part-\(part.id)")
-    }
-
-    private var signsView: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("Signs in this app", systemImage: "signpost.right.fill")
-                .font(.headline).foregroundStyle(Paint.disks)
-            ForEach(Array(Guide.signs.enumerated()), id: \.offset) { _, sign in
-                HStack(spacing: 8) {
-                    IconTile(sign.symbol, color: guideColor(sign.colorName), size: 28)
-                    Text(sign.meaning).font(.subheadline)
-                }
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Paint.disks.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .accessibilityIdentifier("guide-signs")
     }
 }
 
@@ -275,12 +376,17 @@ private struct PictureSheet: View {
         NavigationStack {
             ScrollView {
                 if let image = PlatformImage.named(part.picture) {
-                    image.resizable().scaledToFit().pagePadding()
+                    image.resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .pagePadding()
                 }
             }
+            .backdrop()
             .navigationTitle(part.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -291,8 +397,124 @@ private struct PictureSheet: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 520, minHeight: 480)
+        .frame(minWidth: 560, minHeight: 520)
         #endif
+    }
+}
+
+// MARK: Signs in this app
+
+struct SignsView: View {
+    var body: some View {
+        PageScroll {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Each mark means one thing, everywhere in the app.")
+                    .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.88))
+                ForEach(Guide.signGroups) { group in
+                    Card(group.title, symbol: group.symbol, color: guideColor(group.colorName)) {
+                        ForEach(group.signs) { sign in
+                            HStack(spacing: 12) {
+                                SignSwatch(kind: sign.kind)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(sign.name).font(.subheadline.weight(.semibold))
+                                    Text(sign.meaning).font(.subheadline).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("sign-\(sign.id)")
+                        }
+                    }
+                }
+            }
+            .pagePadding()
+            .frame(maxWidth: 600).frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("guide-signs")
+    }
+}
+
+/// One sign, drawn small on a piece of the backdrop, the way it looks in the app.
+struct SignSwatch: View {
+    var kind: GuideSign.Kind
+    private let side: CGFloat = 52
+
+    var body: some View {
+        ZStack {
+            Backdrop()
+            drawing
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var drawing: some View {
+        switch kind {
+        case .segmentFresh: segment(.good)
+        case .segmentSoon: segment(.soon)
+        case .segmentLate: segment(.late)
+        case .segmentUnknown: segment(.unknown)
+        case .badgeFresh: badge(.good)
+        case .badgeSoon: badge(.soon)
+        case .badgeLate: badge(.late)
+        case .badgeUnknown: badge(.unknown)
+        case .brightTile:
+            HStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.clear).frame(width: 16, height: 30).glass(radius: 5)
+                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.clear).frame(width: 16, height: 30).glass(radius: 5, lit: true)
+            }
+        case .notch:
+            AgeDial(days: 20, limit: 35, health: .good, big: "", unit: "", size: 46)
+        case .seal: mark("checkmark.seal.fill")
+        case .hand: mark("hand.raised.fill")
+        case .home: mark("house.fill")
+        case .work: mark("building.2.fill")
+        case .internet: mark("cloud.fill")
+        case .mainButton:
+            Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 38, height: 18)
+                .background(LinearGradient(colors: [Paint.session.opacity(0.85), Paint.session], startPoint: .top, endPoint: .bottom), in: Capsule())
+        }
+    }
+
+    private func mark(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
+    }
+
+    /// A piece of the ring, drawn like CopiesRing draws it.
+    private func segment(_ health: Health) -> some View {
+        let w: CGFloat = 6
+        let color = Paint.of(CopyKind.swapDisk)
+        return ZStack {
+            if health == .good {
+                Circle().trim(from: 0.04, to: 0.30)
+                    .stroke(LinearGradient(colors: [color, color.opacity(0.8)], startPoint: .top, endPoint: .bottom),
+                            style: StrokeStyle(lineWidth: w, lineCap: .round))
+            } else {
+                Circle().trim(from: 0.04, to: 0.30).stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: w, lineCap: .round))
+                Circle().trim(from: 0.04, to: 0.30)
+                    .stroke(Paint.of(health), style: StrokeStyle(lineWidth: w, lineCap: .round, dash: [2, w * 1.5]))
+            }
+        }
+        .rotationEffect(.degrees(-90))
+        .frame(width: 34, height: 34)
+        .offset(x: -6, y: 6)
+    }
+
+    /// A copy's disc with its health badge, drawn like the Today tiles.
+    private func badge(_ health: Health) -> some View {
+        let disc: CGFloat = 30
+        return ZStack {
+            Circle().fill(.white.opacity(0.95)).frame(width: disc, height: disc)
+            Image(systemName: "externaldrive.fill").font(.system(size: disc * 0.42, weight: .semibold)).foregroundStyle(Paint.of(CopyKind.swapDisk))
+            Image(systemName: health.symbol).font(.system(size: disc * 0.40, weight: .bold))
+                .symbolRenderingMode(.palette).foregroundStyle(.white, Paint.of(health))
+                .background(Circle().fill(.white).padding(1))
+                .offset(x: disc * 0.37, y: -disc * 0.37)
+        }
+        .offset(x: -2, y: 2)
     }
 }
 
@@ -300,22 +522,42 @@ private struct PictureSheet: View {
 
 struct WhatsNewView: View {
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(Guide.whatsNew.enumerated()), id: \.offset) { _, entry in
-                    Card("Version \(entry.version) · \(entry.date)", symbol: "sparkles", color: Paint.session) {
-                        ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
-                            HStack(alignment: .top, spacing: 6) {
-                                Image(systemName: "plus.circle.fill").foregroundStyle(Paint.session)
-                                Text(item).font(.subheadline)
-                            }
+        PageScroll {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Guide.whatsNew) { entry in
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Version \(entry.version)").font(.title3.weight(.bold)).partColor(Paint.photos)
+                            Spacer()
+                            Text(entry.date).font(.subheadline).foregroundStyle(.secondary)
                         }
+                        Text(entry.summary).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                        section("New", "sparkles", Paint.overview, entry.new)
+                        section("Changed", "arrow.triangle.2.circlepath", Paint.disks, entry.changed)
+                        section("Fixed", "wrench.and.screwdriver.fill", Paint.session, entry.fixed)
                     }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .panel()
                     .accessibilityIdentifier("whats-new-\(entry.version)")
                 }
             }
             .pagePadding()
+            .frame(maxWidth: 600).frame(maxWidth: .infinity)
         }
-        .navigationTitle("What's new")
+    }
+
+    @ViewBuilder private func section(_ title: String, _ symbol: String, _ color: Color, _ items: [String]) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(title, systemImage: symbol).font(.subheadline.weight(.bold)).partColor(color)
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Circle().fill(color).frame(width: 6, height: 6).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                        Text(item).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
     }
 }

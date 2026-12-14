@@ -20,11 +20,20 @@ func rescueText(_ library: Library) -> String {
     ].joined(separator: "\n\n")
 }
 
+/// The first phone number found in a piece of text, if any (for the Call button).
+func firstPhoneNumber(in text: String) -> String? {
+    guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.phoneNumber.rawValue) else { return nil }
+    let range = NSRange(text.startIndex..., in: text)
+    return detector.firstMatch(in: text, options: [], range: range)?.phoneNumber
+}
+
+/// The page someone opens in a bad moment: calm, large, obvious.
 struct RescueView: View {
     @EnvironmentObject var store: Store
     @State private var editing = false
 
     private var rescue: Rescue { store.library.rescue }
+    private var owner: String { store.library.settings.ownerName.isEmpty ? "the owner" : store.library.settings.ownerName }
     private var checkAgain: Date { Rules.calendar.date(byAdding: .month, value: 6, to: rescue.updatedAt) ?? rescue.updatedAt }
 
     private func dateText(_ d: Date) -> String {
@@ -33,64 +42,131 @@ struct RescueView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("If \(store.library.settings.ownerName) is not here")
-                    .font(.title2.weight(.bold)).foregroundStyle(Paint.rescue)
-                    .accessibilityIdentifier("rescue-title")
+            VStack(alignment: .leading, spacing: 14) {
+                heading
 
-                section("Where the disks are", "mappin.and.ellipse", rescue.whereDisks, "Say where each disk lives, for example the hall cupboard.", id: "where")
-                section("What to do", "list.bullet.clipboard.fill", rescue.whatToDo, "Say what to do first, in a few plain steps.", id: "what")
-                section("Who to call", "phone.fill", rescue.whoToCall, "Add the name and number of someone who can help.", id: "who")
-                Card("Accounts and recovery sheets", symbol: "key.fill", color: Paint.rescue) {
-                    textOrPrompt(rescue.accounts, "Say where the recovery sheets are kept, not what is on them.")
-                        .accessibilityIdentifier("rescue-accounts")
+                part("Where the disks are", "mappin.and.ellipse", Paint.box, rescue.whereDisks,
+                     "Say where each disk lives, for example the hall cupboard.", id: "where")
+                part("What to do", "list.bullet.clipboard.fill", Paint.disks, rescue.whatToDo,
+                     "Say what to do first, in a few plain steps.", id: "what")
+                part("Who to call", "phone.fill", Paint.partner, rescue.whoToCall,
+                     "Add the name and number of someone who can help.", id: "who") {
+                    #if os(iOS)
+                    if let number = firstPhoneNumber(in: rescue.whoToCall),
+                       let url = URL(string: "tel:" + number.filter { $0.isNumber || $0 == "+" }) {
+                        Link(destination: url) {
+                            Label("Call \(number)", systemImage: "phone.fill")
+                                .font(.body.weight(.semibold))
+                                .partColor(Paint.partner)
+                                .padding(.vertical, 11).frame(maxWidth: .infinity)
+                                .background(Paint.partner.opacity(0.13), in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("rescue-call")
+                    }
+                    #endif
+                }
+                part("Accounts and recovery sheets", "key.fill", Paint.rescue, rescue.accounts,
+                     "Say where the recovery sheets are kept, not what is on them.", id: "accounts") {
                     Label("Never write passwords or keys here.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Paint.of(Health.late))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Paint.of(Health.late))
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Paint.of(Health.late).opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .accessibilityIdentifier("rescue-warning")
                 }
 
-                Text("Last changed \(dateText(rescue.updatedAt)) · check again after \(dateText(checkAgain))")
-                    .font(.footnote).foregroundStyle(.secondary)
+                Label("Last changed \(dateText(rescue.updatedAt)) · check again after \(dateText(checkAgain))", systemImage: "calendar")
+                    .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 2)
                     .accessibilityIdentifier("rescue-dates")
 
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Button { editing = true } label: {
                         Label("Edit", systemImage: "pencil")
                             .font(.body.weight(.semibold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity).padding(.vertical, 8)
-                            .background(Paint.restore, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(.white.opacity(0.24), in: Capsule())
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("rescue-edit")
 
-                    ShareLink(item: rescueText(store.library), subject: Text("If \(store.library.settings.ownerName) is not here")) {
+                    ShareLink(item: rescueText(store.library), subject: Text("If \(owner) is not here")) {
                         Label("Share or print", systemImage: "square.and.arrow.up")
                             .font(.body.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .frame(maxWidth: .infinity)
-                            .background(Paint.rescue, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(LinearGradient(colors: [Paint.session.opacity(0.85), Paint.session], startPoint: .top, endPoint: .bottom), in: Capsule())
+                            .shadow(color: .black.opacity(0.20), radius: 8, y: 4)
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("rescue-share")
                 }
+                .padding(.bottom, 8)
+                .id("rescue-end")
             }
             .pagePadding()
+            .frame(maxWidth: 600).frame(maxWidth: .infinity)
+        }
+        #if DEBUG
+        // "-bottom" shows the end of the page (pictures only).
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-bottom") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { proxy.scrollTo("rescue-end", anchor: .bottom) } } }
+        #endif
         }
         .sheet(isPresented: $editing) { RescueEditView() }
     }
 
-    private func section(_ title: String, _ symbol: String, _ text: String, _ prompt: String, id: String) -> some View {
-        Card(title, symbol: symbol, color: Paint.rescue) {
-            textOrPrompt(text, prompt).accessibilityIdentifier("rescue-\(id)")
+    private var heading: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "lifepreserver.fill")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 58, height: 58)
+                .background(.white.opacity(0.16), in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("If \(owner) is not here")
+                    .font(.title.weight(.bold)).foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("rescue-title")
+                Text("Everything you need is on this page. Take it one step at a time.")
+                    .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.88))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
+        .padding(.top, 6).padding(.bottom, 4)
+    }
+
+    private func part<Extra: View>(_ title: String, _ symbol: String, _ color: Color, _ text: String, _ prompt: String, id: String,
+                                   @ViewBuilder extra: () -> Extra = { EmptyView() }) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                IconTile(symbol, color: color, size: 34)
+                Text(title).font(.title3.weight(.semibold)).partColor(color)
+            }
+            textOrPrompt(text, prompt).accessibilityIdentifier("rescue-\(id)")
+            extra()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel()
     }
 
     @ViewBuilder private func textOrPrompt(_ text: String, _ prompt: String) -> some View {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Text(prompt).font(.subheadline).foregroundStyle(.secondary).italic()
+            Text(prompt).font(.body).foregroundStyle(.secondary).italic()
+                .fixedSize(horizontal: false, vertical: true)
         } else {
-            Text(text).font(.subheadline)
+            Text(text).font(.body).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
         }
     }
 }
@@ -106,19 +182,26 @@ struct RescueEditView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    field("Where the disks are", "mappin.and.ellipse", $whereDisks, id: "where")
-                    field("What to do", "list.bullet.clipboard.fill", $whatToDo, id: "what")
-                    field("Who to call", "phone.fill", $whoToCall, id: "who")
-                    field("Accounts and recovery sheets", "key.fill", $accounts, id: "accounts")
+                VStack(alignment: .leading, spacing: 12) {
+                    field("Where the disks are", "mappin.and.ellipse", Paint.box, $whereDisks, id: "where")
+                    field("What to do", "list.bullet.clipboard.fill", Paint.disks, $whatToDo, id: "what")
+                    field("Who to call", "phone.fill", Paint.partner, $whoToCall, id: "who")
+                    field("Accounts and recovery sheets", "key.fill", Paint.rescue, $accounts, id: "accounts")
                     Label("Never write passwords or keys here.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Paint.of(Health.late))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Paint.of(Health.late), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .pagePadding()
+                .frame(maxWidth: 600).frame(maxWidth: .infinity)
             }
+            .backdrop()
             .navigationTitle("Edit rescue page")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -140,12 +223,12 @@ struct RescueEditView: View {
         #endif
     }
 
-    private func field(_ title: String, _ symbol: String, _ text: Binding<String>, id: String) -> some View {
-        Card(title, symbol: symbol, color: Paint.rescue) {
+    private func field(_ title: String, _ symbol: String, _ color: Color, _ text: Binding<String>, id: String) -> some View {
+        Card(title, symbol: symbol, color: color) {
             // TextEditor: Enter makes a new line; only Save saves.
             TextEditor(text: text)
                 .font(.body)
-                .frame(minHeight: 70)
+                .frame(minHeight: 80)
                 .scrollContentBackground(.hidden)
                 .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .accessibilityIdentifier("rescue-edit-\(id)")

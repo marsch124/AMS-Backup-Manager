@@ -1,7 +1,47 @@
-# AMS Backup Manager: specification, version 0.1 (14 Dec 2026)
+# AMS Backup Manager: specification, version 0.2 (14 Dec 2026)
 
 ## Purpose
 A read-only watcher and guide for one person's backups. It never copies, moves or removes anything on a disk. It looks at dates, tells plainly how fresh each copy is, walks through a monthly session, and prepares a message to a partner. One shared codebase for Mac and iPhone/iPad.
+
+## Screens and navigation (0.2)
+- **iPhone and iPad**: four tabs: Today, Session, Rescue, More. More holds Copies, Photos, Mirror box and Settings as large rows; each opens as a pushed page with a Back button. Settings is a pushed page (no sheet, no Done button).
+- **Mac**: a side list on the left: Today, Session, Copies, Photos, Mirror box, Rescue, Settings; the version number at its foot. The page title stands large in white above each page except Today. On the Mac, How it works, What's new and Signs open in place inside Settings, with a "Settings" back capsule; Escape goes back.
+- **Today**: one big instrument: "N of M copies fresh" inside a ring with one segment per copy; under it one title, one sentence (the one thing to do) and one main button (start or go on with this month's session, or a quiet "session is done" line). Then the copies as tiles (one row of five on iPhone, a grid on the Mac). "Also waiting for you" lists the restore test, the photo export and device care, only when they need you. A footer says which Mac last checked and when.
+- **A copy's dial** (tap a tile, or the ring): an age dial (age since the last backup against the allowed age, the dark notch is the limit), a status pill, the action line, the facts (what it is, where, who says so, last plugged in, free space) and "Change this copy".
+- **Session**: one step at a time (see "The session").
+- **Rescue**: see "The rescue page".
+- **Settings**: a panel with three large rows (How it works, What's new, Signs in this app); a Session panel (session day, session hour, reminders switch); a Names panel (your name, partner's name, phone or Apple address); the main button "Change session and names" opens the edit form (Cancel and Save; Escape = Cancel on the Mac); the version line "AMS Backup Manager · Version X (build)" in white under it.
+- **Widget** (iPhone): the headline "N of M copies fresh"; a tap opens Today.
+
+## The look (0.2)
+- Every page sits on one colour backdrop (blue to violet to pink by day, deep indigo to plum by night), applied by the frame; pages never set their own background.
+- Text straight on the backdrop is white (headings) or white at 85 % (lines); never grey system text on the backdrop.
+- Content sits on panels (near white by day, deep violet by night, normal text colours) or glass tiles (see-through, white text).
+- Each part has its own colour for headings and icon tiles: Today blue, Session coral, Copies violet, Photos pink, Mirror box blue, Rescue brown, Settings slate, partner crimson, care purple, restore indigo. No teal anywhere.
+- Green, amber, red and grey mean health only.
+- One main button per page: a full-colour capsule. The coral capsule is the main action.
+- Apple text styles, SF Symbols, no emoji, no glow. Page content is capped at about 600 points and centred on the Mac.
+- Lines are one sentence; never paragraphs.
+
+## Signs (one meaning each, listed in the app under Settings, Signs in this app)
+| Sign | Meaning |
+|---|---|
+| Ring segment in the copy's colour | That copy is fresh |
+| Dotted amber segment | That copy is due soon |
+| Dotted red segment | That copy is late |
+| Dotted grey segment | Not known, or not set up |
+| Green tick badge on a tile | Fresh |
+| Amber clock badge | Soon |
+| Red cross badge | Late |
+| Grey question mark badge | Not known |
+| A brighter tile | This copy needs you |
+| Dark notch on a dial | The oldest this backup may get |
+| Seal (checkmark.seal) | Checked by the app (replaces 0.1's eye) |
+| Raised hand | Your word, not proof |
+| House / office building / cloud | At home / at work / on the internet |
+| Coral capsule | The main action of the page |
+
+Each sign is drawn in the guide with the app's own parts on a small piece of the backdrop.
 
 ## The five copies
 1. **Mirror box** at home: two 8 TB disks mirrored, Time Machine over Wi-Fi. Starts as "Not set up" until bought.
@@ -10,7 +50,7 @@ A read-only watcher and guide for one person's backups. It never copies, moves o
 5. **Internet copy**: Backblaze. Starts as "Not set up". It holds only photos whose originals are downloaded on that Mac.
 
 ## Health words (one meaning everywhere)
-Fresh = green tick, Soon = amber clock, Late = red cross, Not known = grey question mark. Always a symbol and a word with the colour.
+Fresh = green tick, Soon = amber clock, Late = red cross, Not known = grey question mark. Always a symbol and a word with the colour. Health pills are quiet: a soft tint of the health colour behind the symbol and the word.
 
 ## Age limits (days: up to the first number green, up to the second amber, older red)
 | Item | Green | Amber |
@@ -46,7 +86,7 @@ Monthly on day 27 at 17:00 (day 1 to 28 and the hour can be changed in Settings)
 6. Export the photos of the quarter, only if the photo export is not Fresh.
 7. Pack the swap disk from home for work, and bring the other home.
 8. Message to the partner.
-A step can be put off with "Later"; it then stays visible on the Overview.
+The session shows one step at a time. A step can be put off with "Later"; it then stays visible on the Today page.
 
 ## Reminders
 Three, then quiet: on the day, 2 days later, 5 days later. Can be switched off in Settings. A finished session stops them.
@@ -61,10 +101,22 @@ The next session can be added to PARAGON's Inbox with one tap: `amspara://captur
 Wording rule: never a bare "all safe". It says the number of fresh copies, then either which copies are not fresh and why, or whether a restore test proves it. It always ends by pointing to the rescue page. The app only opens a ready message (to the number or Apple address in Settings, or the share sheet when empty). It never sends by itself.
 
 ## The rescue page "If <name> is not here"
-Four free-text parts: Where the disks are; What to do; Who to call; Accounts and recovery sheets. A fixed warning: never write passwords or keys here. It shows "Last changed <date>" and "check again after <date + 6 months>". It can be shared or printed as plain text.
+Written for the person who opens it in a bad moment: calm, large, obvious.
+- Heading on the backdrop: a lifebuoy in a soft white circle, "If <name> is not here" (title, bold, white) and one kind line: "Everything you need is on this page. Take it one step at a time."
+- Four panels, body-size text, each with its own colour: Where the disks are (blue), What to do (violet), Who to call (crimson), Accounts and recovery sheets (brown). An empty part shows a grey italic prompt.
+- Who to call, on iPhone: when the text holds a phone number (found by Apple's data detector), a "Call <number>" capsule opens a `tel:` link. The Mac shows no Call button.
+- Accounts and recovery sheets always carries the red note "Never write passwords or keys here".
+- Under the panels, in white: "Last changed <date> · check again after <date + 6 months>".
+- Two equal buttons side by side, 48 points tall: Edit (white glass capsule) and Share or print (the coral main capsule). Share or print shares the page as plain text.
+- Edit opens the form on the backdrop: four text boxes (Enter = new line), the red warning, Cancel and Save (Escape = Cancel on the Mac).
 
-## Only for your devices
-A card shown only when something needs attention: an Apple update is waiting; both swap disks are in one place; the Mac cannot read Time Machine; a disk is 5 or more years old; the Mac has not reported for more than 14 days.
+## Also waiting for you (was "Only for your devices")
+A glass card on Today shown only when something needs attention, next to the restore test and the photo export: an Apple update is waiting; both swap disks are in one place; the Mac cannot read Time Machine; a disk is 5 or more years old; the Mac has not reported for more than 14 days.
+
+## In-app guide (Settings)
+- **How it works**: one panel per part (Today, A copy's dial, Session, Copies, Mirror box, Photos, Rescue, Widget): its icon and title, one picture of the real screen (click or tap to see it bigger), and 3 to 5 numbered one-sentence lines that match numbered circles on the picture. Picture asset names: guide-overview, guide-copy, guide-session, guide-disks, guide-box, guide-photos, guide-rescue, guide-widget. A part whose picture is missing shows its lines only.
+- **What's new**: every version, newest first; each with a one-sentence summary and the lists New, Changed and Fixed.
+- **Signs in this app**: the table above, grouped: On the ring, On a copy's tile, On a copy's dial, Who says so, Where a copy is, Buttons.
 
 ## Privacy and safety
 - Read-only: nothing on a backup disk is written, moved or removed.
