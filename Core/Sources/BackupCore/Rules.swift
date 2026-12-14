@@ -353,7 +353,7 @@ public enum Rules {
         }
         // 0.6: where the disks are, from the rescue page, when it is filled in.
         let whereDisks = library.rescue.whereDisks.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !whereDisks.isEmpty {
+        if !whereDisks.isEmpty, !RescueRules.looksLikeSecret(whereDisks) {
             lines.append("The disks: " + whereDisks + (whereDisks.hasSuffix(".") ? "" : "."))
         }
         lines.append("The rescue page says what to do if I am not there.")

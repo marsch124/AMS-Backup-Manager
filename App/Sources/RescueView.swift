@@ -319,6 +319,7 @@ struct RescueEditView: View {
     @State private var whatToDo = ""
     @State private var whoToCall = ""
     @State private var accounts = ""
+    @State private var refused: String?
 
     var body: some View {
         NavigationStack {
@@ -333,6 +334,12 @@ struct RescueEditView: View {
                         .padding(.horizontal, 12).padding(.vertical, 9)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Paint.of(Health.late), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    if let refused {
+                        Label(refused, systemImage: "xmark.circle.fill")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("rescue-edit-refused")
+                    }
                 }
                 .pagePadding()
                 .frame(maxWidth: 600).frame(maxWidth: .infinity)
@@ -377,6 +384,11 @@ struct RescueEditView: View {
     }
 
     private func save() {
+        // The same key guard as the key places: this text goes on paper and into the message to the partner.
+        if [whereDisks, whatToDo, whoToCall, accounts].contains(where: RescueRules.looksLikeSecret) {
+            refused = RescueRules.secretRefusal
+            return
+        }
         let now = store.now
         store.update {
             $0.rescue = Rescue(whereDisks: whereDisks, whatToDo: whatToDo, whoToCall: whoToCall, accounts: accounts, updatedAt: now)

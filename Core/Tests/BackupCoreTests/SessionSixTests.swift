@@ -101,5 +101,7 @@ final class SessionSixTests: XCTestCase {
         XCTAssertFalse(Rules.partnerMessage(lib, now: now).contains("The disks:"))
         lib.rescue.whereDisks = "Hall cupboard and locker 12"
         XCTAssertTrue(Rules.partnerMessage(lib, now: now).contains("The disks: Hall cupboard and locker 12."))
+        lib.rescue.whereDisks = "Hall ABCD-EFGH-1234-5678-WXYZ"   // looks like a key: never in the message
+        XCTAssertFalse(Rules.partnerMessage(lib, now: now).contains("The disks:"))
     }
 }

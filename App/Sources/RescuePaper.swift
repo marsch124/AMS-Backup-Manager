@@ -75,7 +75,10 @@ private struct PaperText: View {
     var text: String
     var empty = "(not filled in yet)"
     var body: some View {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Older text written before the key guard: a line that looks like a key or a code never goes on paper.
+        let t = text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { RescueRules.looksLikeSecret(String($0)) ? "(left out: it looks like a key or a code)" : String($0) }
+            .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         Text(t.isEmpty ? empty : t)
             .font(.system(size: 12)).foregroundStyle(t.isEmpty ? Color.gray : ink)
             .lineSpacing(2)
@@ -126,7 +129,7 @@ struct RescueSheetBack: View {
                 .font(.system(size: 10)).foregroundStyle(.gray).fixedSize(horizontal: false, vertical: true)
             PaperHeading(text: "Where the recovery keys are kept")
             if lib.keyPlaces.isEmpty { PaperText(text: "", empty: "(none written down yet)") }
-            ForEach(lib.keyPlaces) { place in
+            ForEach(lib.keyPlaces.filter { !RescueRules.looksLikeSecret($0.what) && !RescueRules.looksLikeSecret($0.place) }) { place in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(place.what + ":").font(.system(size: 12, weight: .semibold))
                     Text(place.place).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
