@@ -199,6 +199,13 @@ struct OverviewView: View {
     }
 
     private var footer: some View {
+        VStack(spacing: 10) {
+            if !store.practice { PracticeStart(onGlass: true).frame(maxWidth: 320) }
+            checkedLine
+        }
+    }
+
+    private var checkedLine: some View {
         Group {
             if let report = store.library.macReport {
                 Label("Checked by \(report.macName), \(Rules.ageText(report.reportedAt, now: store.now).lowercased())", systemImage: "desktopcomputer")
@@ -324,6 +331,7 @@ struct CopyDetailView: View {
             }
             .sheet(item: $editing) { CopyEditView(copy: $0, isNew: false) }
         }
+        .onAppear { store.practiced("copy") }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 600)
         #endif

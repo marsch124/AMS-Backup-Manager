@@ -30,4 +30,11 @@ enum SampleData {
         lib.macReport = MacReport(macName: "MacBook Pro", reportedAt: ago(days: 0.05), canReadTimeMachine: true, canReadCloner: true, systemVersion: "26.7", updateWaiting: "macOS 26.8")
         return lib
     }()
+
+    /// Practice round: the sample copies, with this month's session still to do.
+    static var practiceLibrary: Library {
+        var lib = library
+        lib.sessions = lib.sessions.filter { $0.month != "2027-03" }
+        return lib
+    }
 }

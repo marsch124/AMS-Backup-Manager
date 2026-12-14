@@ -20,6 +20,7 @@ struct GuideSign: Identifiable {
         case notch, seal, hand
         case home, work, internet
         case mainButton
+        case keyHint, practiceBar, practiceTick
     }
     let kind: Kind
     let name: String
@@ -97,6 +98,13 @@ enum Guide {
             "It shows the headline, for example 4 of 5 copies fresh.",
             "Tap it to open the Today page.",
         ]),
+        GuidePart(id: "practice", title: "Practice round", symbol: "graduationcap.fill", colorName: "practice", picture: "guide-practice", lines: [
+            "Start it from Settings or Today, or press P.",
+            "The dark bar says you are practising: nothing is saved.",
+            "Five things to try; each ticks itself when done.",
+            "Tap a line to go to its page.",
+            "End practice brings your own copies back, untouched.",
+        ]),
         GuidePart(id: "keys", title: "Keys (Mac)", symbol: "keyboard.fill", colorName: "settings", picture: "guide-keys", lines: [
             "Every key shows in grey beside its button.",
             "⌘1 to ⌘7 open the pages.",
@@ -137,10 +145,32 @@ enum Guide {
         ]),
         GuideSignGroup(title: "Buttons", symbol: "hand.tap.fill", colorName: "photos", signs: [
             GuideSign(kind: .mainButton, name: "The full-colour capsule", meaning: "The main thing to do on this page."),
+            GuideSign(kind: .keyHint, name: "A small grey key, like ⌘N", meaning: "Press it instead of clicking (Mac)."),
+        ]),
+        GuideSignGroup(title: "Practice round", symbol: "graduationcap.fill", colorName: "practice", signs: [
+            GuideSign(kind: .practiceBar, name: "The dark dashed bar with a cap", meaning: "You are practising; nothing is saved."),
+            GuideSign(kind: .practiceTick, name: "A white tick in the bar", meaning: "You tried that one."),
         ]),
     ]
 
     static let whatsNew: [WhatsNewEntry] = [
+        WhatsNewEntry(
+            version: "0.4", date: "14 Dec 2026",
+            summary: "A practice round: try everything with invented copies, nothing is saved.",
+            new: [
+                "Practice round, started from Settings (first row) or from Today (under the copies); key P.",
+                "While practising, every page shows invented copies and a dark bar at the top: \"Practice round. Invented copies. Nothing you do here is saved.\"",
+                "On the iPhone the bar is folded; tap \"2/5 tried\" to see the list. The bar lists five things to try: open a copy's dial, start the session, put one step off with Later, note a photo export, read the Rescue page.",
+                "Each line ticks itself when you have done it; a tap on a line goes to its page; the bar shows how many of 5 you tried and folds away.",
+                "End practice (⌘.) brings your own copies back exactly as they were, and anything another device saved meanwhile.",
+                "While practising nothing goes to iCloud, the widget, the reminders or the Mac's reading.",
+            ],
+            changed: [],
+            fixed: [
+                "The grey key sign on a white button was white on white; now grey.",
+                "While practising, the mirror box's connect page saves nothing and never touches the real password.",
+                "A disk plugged in while practising is read as soon as practice ends.",
+            ]),
         WhatsNewEntry(
             version: "0.3", date: "14 Dec 2026",
             summary: "Keyboard shortcuts everywhere on the Mac, each shown in grey beside its button.",

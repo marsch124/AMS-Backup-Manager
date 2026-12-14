@@ -109,6 +109,7 @@ struct SessionView: View {
             heroWords("This month's session", "About 20 minutes, plus waiting for the disks.")
             MainButton("Start session", symbol: "play.fill", color: Paint.session, key: .cmdReturn) {
                 let r = newRecord(); store.update { $0.sessions.append(r) }
+                store.practiced("session")
             }
             .accessibilityIdentifier("session-start")
             .frame(maxWidth: 320)
@@ -382,6 +383,7 @@ struct SessionView: View {
             lib.sessions[i].later.removeAll { $0 == id }
             if done { lib.sessions[i].done.append(id) } else { lib.sessions[i].later.append(id) }
         }
+        if !done { store.practiced("later") }
     }
 
     /// Takes a handled step back, so it is the step at hand again.
@@ -640,6 +642,7 @@ struct PhotoExportSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         store.update { $0.photoExports.append(PhotoExport(date: date, itemCount: Int(count), copyID: copyID)) }
+                        store.practiced("photos")
                         onSaved(); dismiss()
                     } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command)
                     .accessibilityIdentifier("photos-save")

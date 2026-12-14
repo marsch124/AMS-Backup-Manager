@@ -213,3 +213,14 @@ Every shortcut works wherever there is a keyboard (Mac, iPad); the grey key sign
 | Settings | ⌘E, H, W, S | Change session and names, How it works, What's new, Signs in this app |
 
 The clone note installer (`Install Clone Note.command`) now asks through the normal macOS password box (`do shell script … with administrator privileges`); the path is passed as an argument, never pasted into the command.
+
+
+### Practice round (0.4)
+- Start: Settings, first row "Practice round" (key P), or Today under the copies (key P). `Store.startPractice()`.
+- While practising: `Store.practice == true`, `isSample` is true, so nothing is written to library.json (local or iCloud), nothing is read from iCloud, no widget snapshot, no reminders, and the Mac probe does not write. The real library is held in memory (`realLibrary`) and also stays unchanged on disk.
+- Data: `SampleData.practiceLibrary` — the invented sample with this month's session not yet started. The date is the sample's (14 Mar 2027).
+- The bar (`PracticeBar`, ink colour `Paint.practice`, dashed white rim, graduation cap): "Practice round. Invented copies. Nothing you do here is saved." It shows "n of 5 tried", folds open/closed, and has End practice (⌘.).
+- Five things to try, ticked by the app itself: open a copy's dial (`copy`), start the session (`session`), put one step off with Later (`later`), note a photo export (`photos`), open the Rescue page (`rescue`). A tap on a line goes to its page.
+- End: `Store.endPractice()` puts the held library back exactly, then reads iCloud again for anything another device saved meanwhile, and opens Today.
+- The practice round is not remembered: quitting the app mid-round starts normally next time with your own copies.
+- Screen test: `testPractice` (start from Settings, Start session ticks the line, End removes the bar).

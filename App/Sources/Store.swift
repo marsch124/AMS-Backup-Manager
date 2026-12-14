@@ -5,26 +5,66 @@ import BackupCore
 /// Status only: never a file name or a path from a backup.
 @MainActor
 final class Store: ObservableObject {
-    @Published var library: Library { didSet { WidgetBridge.publish(library) } }
+    @Published var library: Library { didSet { if !practice { WidgetBridge.publish(library) } } }
     @Published var saveProblem: String?
     /// true: invented values for pictures and tests; nothing is read or written.
-    let isSample: Bool
+    var isSample: Bool { launchedSample || practice }
+    private let launchedSample: Bool
     private let fixedNow: Date?
+
+    // MARK: Practice
+    /// Practice: every page shows invented copies. Nothing is read from or written to the shared file, the widget or
+    /// the reminders until it ends; the real library waits untouched in `realLibrary` (and on disk).
+    @Published private(set) var practice = false
+    @Published private(set) var practiceDone: Set<String> = []
+    private var realLibrary: Library?
+
+    struct PracticeTask: Identifiable { let id: String; let title: String; let symbol: String; let screen: Screen }
+    static let practiceTasks: [PracticeTask] = [
+        PracticeTask(id: "copy", title: "Open a copy's dial", symbol: "gauge.with.needle.fill", screen: .overview),
+        PracticeTask(id: "session", title: "Start the session", symbol: "play.fill", screen: .session),
+        PracticeTask(id: "later", title: "Put one step off with Later", symbol: "clock.fill", screen: .session),
+        PracticeTask(id: "photos", title: "Note a photo export", symbol: "photo.fill", screen: .photos),
+        PracticeTask(id: "rescue", title: "Read the Rescue page", symbol: "lifepreserver.fill", screen: .rescue),
+    ]
+
+    func startPractice() {
+        guard !practice else { return }
+        realLibrary = library
+        practiceDone = []
+        practice = true                      // first: from here on nothing is saved or sent to the widget
+        library = SampleData.practiceLibrary
+    }
+
+    func endPractice() {
+        guard practice, let real = realLibrary else { return }
+        practice = false
+        practiceDone = []
+        library = real                       // exactly what was there before
+        realLibrary = nil
+        reload()                             // and anything another device changed meanwhile
+    }
+
+    /// Ticks a thing off the practice list. Does nothing outside practice.
+    func practiced(_ id: String) { if practice { practiceDone.insert(id) } }
     private var fileURL: URL?
     /// false while the shared file is known to exist but has not been read: then nothing is written to it.
     private var cloudReady = true
 
-    var now: Date { fixedNow ?? Date() }
+    var now: Date { practice ? SampleData.now : (fixedNow ?? Date()) }
 
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-sample") {
-            isSample = true
+            launchedSample = true
             fixedNow = SampleData.now
             library = args.contains("-empty") ? Library.starter(now: SampleData.now) : SampleData.library
+            #if DEBUG
+            if args.contains("-practice") { DispatchQueue.main.async { self.startPractice(); self.practiced("copy"); self.practiced("rescue") } }
+            #endif
             return
         }
-        isSample = false
+        launchedSample = false
         fixedNow = nil
         library = Library.starter()
         let local = Self.localURL()
@@ -113,6 +153,7 @@ final class Store: ObservableObject {
     }
 
     private func write() {
+        guard !isSample else { return }      // practice or pictures: never on disk
         guard let data = try? Self.encoder.encode(library) else { saveProblem = "Could not save: the data could not be written out."; return }
         try? data.write(to: Self.localURL(), options: .atomic)
         guard let url = fileURL, cloudReady else { return }

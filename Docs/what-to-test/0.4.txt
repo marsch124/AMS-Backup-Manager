@@ -1,0 +1,11 @@
+AMS Backup Manager 0.4: a practice round. Try everything with invented copies; nothing is saved.
+
+On the Mac or iPhone
+1. Settings: the first row is "Practice round" (or press P). Today has the same button under the copies.
+2. A dark bar appears at the top: "Practice round. Invented copies. Nothing you do here is saved."
+3. Do the five things in the bar: open a copy's dial, start the session, press Later on a step, note a photo export, open Rescue. Each line ticks itself.
+4. Tap a line in the bar: it takes you to that page.
+5. Press End practice (or ⌘. on the Mac): your own copies are back, exactly as before. Check Today shows your real figures.
+6. Quit the app in the middle of a round once: next time it opens with your own copies.
+
+Also: Settings › Signs in this app explains the practice bar and the grey keys.

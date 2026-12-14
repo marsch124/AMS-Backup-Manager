@@ -17,6 +17,7 @@ func guideColor(_ name: String) -> Color {
     case "box": return Paint.box
     case "care": return Paint.care
     case "settings": return Paint.settings
+    case "practice": return Paint.practice
     case "good": return Paint.of(Health.good)
     case "soon": return Paint.of(Health.soon)
     case "late": return Paint.of(Health.late)
@@ -150,6 +151,9 @@ struct SettingsView: View {
     private var main: some View {
         PageScroll {
             VStack(spacing: 14) {
+                if !store.practice {
+                    PracticeRow().panel()
+                }
                 VStack(spacing: 0) {
                     guideRow(.how, "book.fill", Paint.overview, "A picture guide, read in a minute")
                         .accessibilityIdentifier("settings-how-it-works")
@@ -480,6 +484,17 @@ struct SignSwatch: View {
             Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 38, height: 18)
                 .background(LinearGradient(colors: [Paint.session.opacity(0.85), Paint.session], startPoint: .top, endPoint: .bottom), in: Capsule())
+        case .keyHint:
+            KeyHint("⌘N", onColour: false)
+        case .practiceBar:
+            Image(systemName: "graduationcap.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 38, height: 22)
+                .background(Paint.practice, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+        case .practiceTick:
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 38, height: 22)
+                .background(Paint.practice, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
     }
 

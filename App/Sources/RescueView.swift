@@ -42,6 +42,10 @@ struct RescueView: View {
     }
 
     var body: some View {
+        content.onAppear { store.practiced("rescue") }
+    }
+
+    @ViewBuilder private var content: some View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {

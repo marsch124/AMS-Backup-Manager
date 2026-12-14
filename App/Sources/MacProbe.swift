@@ -186,6 +186,7 @@ final class MacProbe: ObservableObject {
         let sameFacts = old.map { $0.canReadTimeMachine == report.canReadTimeMachine && $0.canReadCloner == report.canReadCloner
             && $0.updateWaiting == report.updateWaiting && $0.systemVersion == report.systemVersion && now.timeIntervalSince($0.reportedAt) < 6 * 3_600 } ?? false
         if !sameFacts { lib.macReport = report }
+        guard !store.isSample else { return }   // practice began while the disks were read
         if lib != store.library { store.library = lib; store.save() }
     }
 
@@ -201,6 +202,7 @@ final class MacProbe: ObservableObject {
         defer { boxBusy = false }
         do {
             let health = try await SynologyClient(config: config).readHealth(now: Date())
+            guard !store.isSample else { return nil }   // practice began meanwhile: keep it for the next reading
             store.update { $0.boxHealth = health }
             boxProblem = nil
         } catch {

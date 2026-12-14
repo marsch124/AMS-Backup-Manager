@@ -15,6 +15,7 @@ enum Paint {
     static let restore = Color(red: 0.25, green: 0.33, blue: 0.75)    // indigo
     static let partner = Color(red: 0.78, green: 0.20, blue: 0.30)    // crimson
     static let paragon = Color(red: 0.95, green: 0.45, blue: 0.40)    // PARAGON's coral
+    static let practice = Color(red: 0.14, green: 0.13, blue: 0.30)   // ink: the practice bar, used for nothing else
 
     static func of(_ kind: CopyKind) -> Color {
         switch kind {

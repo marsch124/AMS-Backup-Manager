@@ -242,6 +242,10 @@ struct RootView: View {
                 } else {
                     Spacer().frame(height: 44)
                 }
+                if store.practice {
+                    PracticeBar().padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 4)
+                        .frame(maxWidth: 760).frame(maxWidth: .infinity)
+                }
                 page(nav.screen)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -265,6 +269,9 @@ struct RootView: View {
             }
         }
         .tint(Color(red: 0.52, green: 0.40, blue: 0.92))
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if store.practice { PracticeBar().padding(.horizontal, 10).padding(.top, 2) }
+        }
     }
     #endif
 

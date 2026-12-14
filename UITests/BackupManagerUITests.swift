@@ -37,6 +37,26 @@ final class BackupManagerUITests: XCTestCase {
     }
 
     /// The core path: the first page shows the headline, a copy opens its dial, and the main button leads to the session.
+    /// Practice round: starts from Settings, ticks a task, ends; the bar is gone afterwards.
+    func testPractice() {
+        let app = launch()
+        open(app, "settings")
+        let start = element(app, "practice-start")
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "practice-start missing")
+        start.tap()
+        XCTAssertTrue(element(app, "practice-bar").waitForExistence(timeout: 5), "practice-bar missing")
+        open(app, "session")
+        let begin = element(app, "session-start")
+        XCTAssertTrue(begin.waitForExistence(timeout: 5), "session-start missing in practice")
+        begin.tap()
+        if !element(app, "practice-task-session").exists { element(app, "practice-list-word").tap() }
+        XCTAssertTrue(element(app, "practice-tick-session").waitForExistence(timeout: 5), "the session line did not tick")
+        let end = element(app, "practice-end-word")
+        XCTAssertTrue(end.waitForExistence(timeout: 5), "End practice missing")
+        end.tap()
+        XCTAssertFalse(element(app, "practice-bar").waitForExistence(timeout: 2), "practice-bar still there")
+    }
+
     func testCorePath() {
         let app = launch()
         XCTAssertTrue(element(app, "overview-headline").waitForExistence(timeout: 5))

@@ -413,6 +413,7 @@ struct BoxConnectView: View {
 
     private func test() async {
         problem = nil; result = nil
+        guard !store.isSample else { problem = "Not in the practice round: the box is not contacted."; return }
         let typed = password
         let acc = config.keychainKey
         let saved = typed.isEmpty ? SynologyKeychain.password(account: acc) : nil
@@ -432,6 +433,7 @@ struct BoxConnectView: View {
 
     private func save() {
         problem = nil
+        guard !store.isSample else { dismiss(); return }   // practice: nothing saved, the real Keychain untouched
         let c = config
         if !password.isEmpty {
             guard SynologyKeychain.savePassword(password, account: c.keychainKey) else {
@@ -448,6 +450,7 @@ struct BoxConnectView: View {
     }
 
     private func remove() {
+        guard !store.isSample else { return }
         if let old = store.library.box?.config, !old.account.isEmpty { SynologyKeychain.deletePassword(account: old.keychainKey) }
         store.update { $0.box = BoxSettings(config: SynologyConfig(), updatedAt: store.now) }
         probe.boxProblem = nil
