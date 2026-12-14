@@ -15,6 +15,14 @@ public struct SynologyConfig: Codable, Equatable, Sendable {
     public var isComplete: Bool { !host.trimmingCharacters(in: .whitespaces).isEmpty && !account.isEmpty }
 }
 
+/// The box settings as they travel in the shared library. A connection that was removed stays as an empty
+/// config with a newer date, so a late device cannot bring it back.
+public struct BoxSettings: Codable, Equatable, Sendable {
+    public var config: SynologyConfig
+    public var updatedAt: Date
+    public init(config: SynologyConfig, updatedAt: Date) { self.config = config; self.updatedAt = updatedAt }
+}
+
 public enum SynologyError: Error, Equatable, Sendable {
     case notConfigured
     case noPassword

@@ -1,12 +1,13 @@
 import SwiftUI
 import BackupCore
 
+/// Every copy as one tidy row, "Add a copy", and on the Mac what the Mac itself can see.
 struct CopiesView: View {
     @EnvironmentObject var store: Store
     #if os(macOS)
     @EnvironmentObject var probe: MacProbe
     #endif
-    @State private var editing: BackupCopy?
+    @State private var showing: BackupCopy?
     @State private var adding: BackupCopy?
 
     static func size(_ bytes: Int64?) -> String {
@@ -16,97 +17,293 @@ struct CopiesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(store.library.copies) { copy in
-                    Button { editing = copy } label: { card(copy) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("disk-card-\(copy.kind.rawValue)")
-                }
+            VStack(alignment: .leading, spacing: 14) {
+                copiesPanel
                 MainButton("Add a copy", symbol: "plus", color: Paint.disks) {
                     adding = BackupCopy(name: "", kind: .swapDisk, tool: .timeMachine, place: .home, updatedAt: store.now)
                 }
                 .accessibilityIdentifier("disks-add")
                 #if os(macOS)
-                macCards
+                MacSeesView()
                 #else
-                Label("Only the Mac can look at the disks. This device shows what the Mac last found.", systemImage: "desktopcomputer")
-                    .font(.footnote).foregroundStyle(.secondary)
+                note("Only the Mac can look at the disks. This shows what the Mac last found.", symbol: "desktopcomputer")
                 #endif
-                Label("The app cannot read the health of a USB disk. No warning does not mean healthy: that is why there are several copies.", systemImage: "info.circle.fill")
-                    .font(.footnote).foregroundStyle(.secondary)
+                note("The app cannot read the health of a USB disk. No warning does not mean healthy: that is why there are several copies.", symbol: "info.circle.fill")
             }
             .pagePadding()
-            .frame(maxWidth: 720)
+            .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
-        .sheet(item: $editing) { CopyEditView(copy: $0, isNew: false) }
+        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-scrollend") ? .bottom : .top)
+        .sheet(item: $showing) { CopyDetailView(copyID: $0.id) }
         .sheet(item: $adding) { CopyEditView(copy: $0, isNew: true) }
     }
 
-    private func card(_ copy: BackupCopy) -> some View {
+    private func note(_ text: String, symbol: String) -> some View {
+        Label(text, systemImage: symbol).font(.footnote).foregroundStyle(.white.opacity(0.85))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
+    }
+
+    // MARK: The copies
+
+    private var copiesPanel: some View {
+        let copies = store.library.copies
+        return VStack(spacing: 0) {
+            ForEach(Array(copies.enumerated()), id: \.element.id) { i, copy in
+                Button { showing = copy } label: { row(copy) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("disk-card-\(copy.kind.rawValue)")
+                if i < copies.count - 1 { Divider().padding(.leading, 66) }
+            }
+            if copies.isEmpty {
+                Text("No copies yet. Add the first one below.").font(.subheadline).foregroundStyle(.secondary).padding(16)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel()
+    }
+
+    private func blind(_ copy: BackupCopy) -> Bool {
+        copy.tool == .timeMachine && copy.evidence == .app && store.library.macReport?.canReadTimeMachine == false
+    }
+
+    private func row(_ copy: BackupCopy) -> some View {
         let status = Rules.status(of: copy, now: store.now)
-        let color = Paint.of(copy.kind)
-        return Card(copy.name, symbol: Paint.symbol(copy), color: color) {
-            HStack(alignment: .top, spacing: 8) {
-                IconTile(Paint.symbol(copy), color: color, size: 44)
+        let isBlind = blind(copy)
+        let health: Health = isBlind ? .unknown : status.health
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                IconTile(Paint.symbol(copy), color: Paint.of(copy), size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(copy.kind.word) · \(copy.tool.word)").font(.subheadline.weight(.medium))
-                    Label(copy.place.word, systemImage: copy.place == .home ? "house.fill" : (copy.place == .work ? "building.2.fill" : "globe"))
-                        .font(.footnote).foregroundStyle(.secondary)
-                    if copy.setUp {
-                        Label(copy.evidence.word, systemImage: copy.evidence == .app ? "eye.fill" : "hand.raised.fill")
-                            .font(.footnote).foregroundStyle(.secondary)
+                    Text(copy.name).font(.headline).lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(copy.place.word)
+                        if copy.setUp && copy.lastBackup != nil {
+                            Text("·")
+                            Label(isBlind ? "Can't check now" : (copy.evidence == .app ? "Checked by the app" : "Your word"),
+                                  systemImage: copy.evidence == .app ? "checkmark.seal.fill" : "hand.raised.fill")
+                                .labelStyle(CopyEvidenceLabel(color: Paint.of(copy)))
+                        }
+                    }
+                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 6)
+                StatusPill(health, text: isBlind ? "Can't check" : status.text)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+            }
+            if let action = status.action, health != .good {
+                ActionLine(action, color: Paint.of(health)).font(.footnote).padding(.leading, 52)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The evidence mark (seal = checked by the app, hand = your word) in the copy's colour, the words in grey.
+struct CopyEvidenceLabel: LabelStyle {
+    var color: Color
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) { configuration.icon.partColor(color); configuration.title }
+    }
+}
+
+#if os(macOS)
+/// "What this Mac can see": Time Machine's record (with the one-switch setup), the clone note, plugged-in disks.
+struct MacSeesView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var probe: MacProbe
+    @State private var settingsFailed = false
+    @State private var clonerMissing = false
+
+    private var needsLook: Bool {
+        if case .notPermitted = probe.timeMachine { return true }
+        switch probe.clonerNote { case .missing, .empty: return true; default: return false }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("What this Mac can see").font(.title3.weight(.bold)).foregroundStyle(.white).padding(.top, 8).padding(.horizontal, 4)
+            timeMachine
+            clonerNote
+            if !probe.volumes.isEmpty {
+                Card("Plugged in now", symbol: "cable.connector", color: Paint.disks) {
+                    ForEach(probe.volumes) { v in
+                        FactRow(symbol: "externaldrive.fill", color: Paint.disks, name: v.name, value: "\(CopiesView.size(v.free)) free of \(CopiesView.size(v.total))")
                     }
                 }
-                Spacer(minLength: 4)
-                StatusPill(status.health, text: status.text)
             }
-            if copy.kind != .internet {
-                HStack(spacing: 12) {
-                    Label("Last plugged in: \(copy.lastSeen.map { Rules.ageText($0, now: store.now).lowercased() } ?? "not known")", systemImage: "cable.connector")
-                    Label("Free: \(Self.size(copy.freeBytes))", systemImage: "chart.pie.fill")
+            if !probe.destinations.isEmpty {
+                Card("Disks Time Machine knows", symbol: "clock.arrow.circlepath", color: Paint.overview) {
+                    ForEach(probe.destinations, id: \.id) { d in
+                        FactRow(symbol: d.isNetwork ? "externaldrive.fill.badge.wifi" : "externaldrive.fill", color: Paint.overview, name: d.volumeName,
+                                value: d.lastSnapshot.map { Rules.ageText($0, now: store.now) } ?? "No backup recorded")
+                    }
                 }
-                .font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
-            if let action = status.action {
-                Label(action, systemImage: "arrow.turn.down.right").font(.footnote).foregroundStyle(Paint.of(status.health))
+        }
+        // While a setup step is open, look again every few seconds; coming back to the app also looks again.
+        .task(id: needsLook) {
+            guard needsLook else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(4))
+                probe.recheckAccess()
             }
         }
     }
 
-    #if os(macOS)
-    @ViewBuilder private var macCards: some View {
-        Card("What this Mac can see", symbol: "eye.fill", color: Paint.overview) {
-            FactRow(symbol: probe.canReadTimeMachine ? "checkmark" : "lock.fill", color: Paint.of(probe.canReadTimeMachine ? .good : .late),
-                    name: "Time Machine's own record", value: probe.canReadTimeMachine ? "Readable" : "Can't read")
-            if !probe.canReadTimeMachine {
-                Text("Switch on Full Disk Access for AMS Backup Manager, then open the app again.").font(.footnote).foregroundStyle(.secondary)
-                MainButton("Open Privacy settings", symbol: "lock.open.fill", color: Paint.overview) { probe.openPrivacySettings() }
-                    .accessibilityIdentifier("disks-open-privacy")
-            }
-            FactRow(symbol: probe.canReadCloner ? "checkmark" : "questionmark", color: Paint.of(probe.canReadCloner ? .good : .unknown),
-                    name: "Carbon Copy Cloner's history", value: probe.canReadCloner ? "Readable" : "Can't read")
-            if !probe.canReadCloner {
-                Text("The clone's date is your word for now. The app still sees when the clone disk was plugged in.").font(.footnote).foregroundStyle(.secondary)
-            }
+    // MARK: Time Machine
+
+    @ViewBuilder private var timeMachine: some View {
+        switch probe.timeMachine {
+        case .readable(let d):
+            quietFact(symbol: "checkmark.seal.fill", color: Paint.of(.good), title: "Time Machine: checked by the app",
+                      detail: d.count == 1 ? "1 disk in its record" : "\(d.count) disks in its record", id: "tm-readable")
+        case .notChecked:
+            quietFact(symbol: "clock.arrow.circlepath", color: Paint.of(.unknown), title: "Looking at Time Machine's record…", detail: nil, id: "tm-checking")
+        case .notSetUp:
+            quietFact(symbol: "clock.arrow.circlepath", color: Paint.of(.unknown), title: "Time Machine is not set up", detail: probe.timeMachine.sentence, id: "tm-not-set-up")
+        case .unreadable:
+            quietFact(symbol: "questionmark.circle.fill", color: Paint.of(.unknown), title: "Time Machine's record: can't read", detail: probe.timeMachine.sentence, id: "tm-unreadable")
+        case .notPermitted:
+            setupPanel
         }
-        if !probe.volumes.isEmpty {
-            Card("Plugged in now", symbol: "cable.connector", color: Paint.disks) {
-                ForEach(probe.volumes) { v in
-                    FactRow(symbol: "externaldrive.fill", color: Paint.disks, name: v.name, value: "\(Self.size(v.free)) free of \(Self.size(v.total))")
+    }
+
+    private var setupPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                IconTile("lock.open.fill", color: Paint.disks, size: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("One switch, once").font(.title3.weight(.bold)).partColor(Paint.disks)
+                    Text("Then the app reads Time Machine's own record and its dates become proof.").font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        }
-        if !probe.destinations.isEmpty {
-            Card("Disks Time Machine knows", symbol: "clock.arrow.circlepath", color: Paint.overview) {
-                ForEach(probe.destinations, id: \.id) { d in
-                    FactRow(symbol: d.isNetwork ? "externaldrive.fill.badge.wifi" : "externaldrive.fill", color: Paint.overview, name: d.volumeName,
-                            value: d.lastSnapshot.map { Rules.ageText($0, now: store.now) } ?? "No backup recorded")
+            VStack(alignment: .leading, spacing: 8) {
+                SetupStep(n: 1, text: "Press the button below.")
+                SetupStep(n: 2, text: "In the Full Disk Access list, switch on AMS Backup Manager.")
+                SetupStep(n: 3, text: "Come back: the app checks by itself.")
+            }
+            MainButton("Open the switch", symbol: "lock.open.fill", color: Paint.disks) {
+                settingsFailed = !probe.openPrivacySettings()
+            }
+            .accessibilityIdentifier("disks-open-privacy")
+            VStack(alignment: .leading, spacing: 4) {
+                if settingsFailed {
+                    Label("System Settings did not open. Open it yourself: Privacy & Security, then Full Disk Access.", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Paint.of(.late))
+                } else {
+                    Label { Text("Waiting for the switch: the app looks every few seconds.") } icon: { ProgressView().controlSize(.mini) }
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("tm-waiting")
                 }
+                Text("If Settings opens on Privacy & Security, click Full Disk Access there.").foregroundStyle(.secondary)
+                Text("If macOS asks to Quit & Reopen, choose it: the app opens again by itself.").foregroundStyle(.secondary)
+            }
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel()
+        .accessibilityIdentifier("tm-setup")
+    }
+
+    // MARK: Carbon Copy Cloner
+
+    @ViewBuilder private var clonerNote: some View {
+        switch probe.clonerNote {
+        case .found(let last, let failed) where !failed:
+            quietFact(symbol: "doc.text.fill", color: Paint.of(.clone), title: "Clone note: found",
+                      detail: "Last run \(Rules.ageText(last, now: store.now).lowercased())", id: "ccc-found")
+        case .found(let last, _):
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    IconTile("doc.text.fill", color: Paint.of(.clone), size: 36)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Clone note: last run failed").font(.headline)
+                        Text("Reported \(Rules.ageText(last, now: store.now).lowercased())").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    StatusPill(.soon, text: "Problem")
+                }
+                ActionLine("The last clone run reported a problem. Open Carbon Copy Cloner.", color: Paint.of(.soon))
+                clonerButton
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
+            .accessibilityIdentifier("ccc-failed")
+        case .notChecked:
+            EmptyView()
+        case .missing, .empty:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    IconTile("doc.text.fill", color: Paint.of(.clone), size: 40)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("The clone note, once").font(.title3.weight(.bold)).partColor(Paint.of(.clone))
+                        Text("Carbon Copy Cloner then leaves a note after each clone, and the clone's date becomes proof.").font(.subheadline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    SetupStep(n: 1, text: "Install the note script once with install-ccc-note.sh from the app's Tools.", color: Paint.of(.clone))
+                    SetupStep(n: 2, text: "In Carbon Copy Cloner, select the clone task, click Advanced Settings and choose the script on the Postflight tab.", color: Paint.of(.clone))
+                    SetupStep(n: 3, text: "Run the clone once: the app finds the note by itself.", color: Paint.of(.clone))
+                }
+                clonerButton
+                Label { Text(probe.clonerNote == .empty ? "The note is there but holds no run yet." : "No note yet: the app looks every few seconds.") }
+                    icon: { ProgressView().controlSize(.mini) }
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).panel()
+            .accessibilityIdentifier("ccc-setup")
+        }
+    }
+
+    private var clonerButton: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            MainButton("Open Carbon Copy Cloner", symbol: "doc.on.doc.fill", color: Paint.of(.clone)) { clonerMissing = !probe.openCloner() }
+                .accessibilityIdentifier("disks-open-cloner")
+            if clonerMissing {
+                Label("Carbon Copy Cloner is not in Applications on this Mac.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote).foregroundStyle(Paint.of(.late))
             }
         }
     }
-    #endif
+
+    private func quietFact(symbol: String, color: Color, title: String, detail: String?, id: String) -> some View {
+        HStack(spacing: 12) {
+            IconTile(symbol, color: color, size: 36)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.semibold))
+                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel(radius: 18)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+}
+#endif
+
+/// One numbered step: a number in a coloured circle and one sentence.
+struct SetupStep: View {
+    var n: Int
+    var text: String
+    var color: Color = Paint.disks
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(n)").font(.footnote.weight(.bold)).foregroundStyle(.white)
+                .frame(width: 22, height: 22).background(color, in: Circle())
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+            Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }
+    }
 }
 
 struct CopyEditView: View {
