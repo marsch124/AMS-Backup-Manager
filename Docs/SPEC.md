@@ -1,4 +1,4 @@
-# AMS Backup Manager: specification, version 0.6.1 (14 Dec 2026)
+# AMS Backup Manager: specification, version 0.6.2 (14 Dec 2026)
 
 ## Purpose
 A read-only watcher and guide for one person's backups. It never copies, moves or removes anything on a disk. It looks at dates, tells plainly how fresh each copy is, walks through a monthly session, and prepares a message to a partner. One shared codebase for Mac and iPhone/iPad.
@@ -320,3 +320,14 @@ New part "On this Mac and where it shows" (picture guide-thismac). Picture names
 
 ### Unproven in 0.6
 Backblaze reading (not installed), the mirror box size limit and update (box not here), FileVault (the Mac app cannot confirm it), Photos originals, the Mac mini, iPhone and iPad backup and two-step sign-in (your word), the calendar entry and Live Activity (no real device), the printed PDF opening in Preview from the sandbox.
+
+
+## 0.6.2 — readability (14 Dec 2026)
+- Rule: every word and sign reads at WCAG AA or better: normal text ≥ 4.5:1, large/bold text and symbols ≥ 3:1, by day and by night, on iPhone and Mac.
+- Day backdrop colours deeper and its soft lights fainter; glass tiles thinner by day, so white text on the backdrop measures 5.1–5.8:1.
+- Coloured text goes through one shared helper (darker by day, lighter by night). Fills under white text (main buttons, age chips, numbered circles, verdict and step cards, Lock Screen card) are deepened.
+- Sheet bar buttons: white on iOS (coloured bar), the system colour on the Mac (pale/dark bar) — `sheetDoneTint()` and the shared sheet bar style.
+- Secondary grey replaced app-wide by a darker grey (~5:1); faded white text raised to 85–100 %; key hints near-white on a dark chip.
+- StatusPill adds "Late · " only when the text does not already say late.
+- Restore sheet buttons stay full colour; a tap without a chosen copy explains itself.
+- DEBUG picture tools: `-sheet <name>` opens a sheet; the Mac self-shot also captures an attached sheet.

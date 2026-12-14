@@ -215,6 +215,27 @@ enum Guide {
 
     static let whatsNew: [WhatsNewEntry] = [
         WhatsNewEntry(
+            version: "0.6.2", date: "14 Dec 2026",
+            summary: "Every word is now easy to read, on iPhone and Mac, by day and by night.",
+            new: [
+                "A tap on Bring it back or It differs before choosing a copy now says: Choose the copy first, at the top.",
+            ],
+            changed: [
+                "Mac: Done and its esc sign on a sheet are now dark on the pale bar; before they were white on light grey and could not be read.",
+                "Day colours behind the pages are deeper, so white words on them read clearly (before about 2.5 to 1, now above 5 to 1).",
+                "Coloured words, such as headings, status labels and the red do-this lines, are darker by day and lighter by night.",
+                "Main buttons, age labels and numbered circles have deeper colours, so their white words stand out.",
+                "iPhone: Cancel, Save and Done on the coloured bar of a sheet are white; before they were violet on violet.",
+                "Second lines in grey are a darker grey; faded words, such as future months, step numbers and key signs, are stronger.",
+                "Restore: its two buttons stay in full colour instead of looking faded.",
+                "Copies: Checked by the app wraps onto a second line instead of being cut off.",
+                "Lock Screen session card: a deeper coral behind its white words.",
+                "How it works: the pictures of Today, Session, Copies, Photos, Rescue, Mirror box and a copy are new.",
+            ],
+            fixed: [
+                "A copy's label said Late · Late; it now says Late once.",
+            ]),
+        WhatsNewEntry(
             version: "0.6.1", date: "14 Dec 2026",
             summary: "No more rings: Today says in one word whether your copies are safe, and the session says why it is done. Plus your notes from the iPad practice round.",
             new: [
