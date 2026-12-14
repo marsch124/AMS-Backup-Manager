@@ -28,6 +28,7 @@ targets:
       - path: App/Resources
     dependencies:
       - package: BackupCore
+      - target: AMSBackupManagerWidget
     settings:
       base:
         PRODUCT_NAME: "AMS Backup Manager"
@@ -69,6 +70,34 @@ targets:
           UIColorName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  AMSBackupManagerWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+        excludes: ["Widget.entitlements"]
+    dependencies:
+      - package: BackupCore
+    settings:
+      base:
+        PRODUCT_NAME: AMSBackupManagerWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSBackupManager.Widget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: Widget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Widget/Widget.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Backup Manager
+        CFBundleName: AMSBackupManagerWidget
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   AMSBackupManagerMac:
     type: application
     platform: macOS
