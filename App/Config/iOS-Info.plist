@@ -42,6 +42,10 @@
 		<string>amspara</string>
 		<string>sms</string>
 	</array>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Puts your monthly backup session in your calendar.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.schabbauer.AMSBackupManager</key>

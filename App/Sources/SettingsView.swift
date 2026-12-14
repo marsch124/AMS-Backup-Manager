@@ -193,6 +193,10 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                #if os(macOS)
+                MacSettingsCard()
+                #endif
+
                 Card("Names", symbol: "person.2.fill", color: Paint.partner) {
                     Button { editing = true } label: {
                         FactRow(symbol: "person.fill", color: Paint.overview, name: "Your name", value: settings.ownerName.isEmpty ? "Not set" : settings.ownerName)

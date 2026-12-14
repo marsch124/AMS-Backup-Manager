@@ -252,6 +252,13 @@ struct TodayStory {
         return TodayStory(fresh: fresh, total: total, title: title, sentence: head.subtitle + ".", focus: nil)
     }
 
+    /// Where a care item leads (0.6: the Mac checks open Copies, the photos forecast opens Photos).
+    static func opens(_ id: String) -> Screen? {
+        if id == "photos-full" { return .photos }
+        if id == "access" || id == "ssd" || id == "filevault" || id.hasPrefix("silent-") || id.hasPrefix("full-") { return .disks }
+        return nil
+    }
+
     /// Things beside the copies. Empty when all is well: then the page stays quiet.
     static func alsoWaiting(_ lib: Library, now: Date) -> [Waiting] {
         var out: [Waiting] = []
@@ -265,7 +272,7 @@ struct TodayStory {
             out.append(Waiting(id: "photos", title: "Photos export", detail: a, symbol: "photo.stack.fill", color: Paint.photos, opens: .photos))
         }
         for item in Rules.careItems(lib, now: now) {
-            out.append(Waiting(id: item.id, title: item.title, detail: item.detail, symbol: item.symbol, color: Paint.care, opens: item.id == "access" ? .disks : nil))
+            out.append(Waiting(id: item.id, title: item.title, detail: item.detail, symbol: item.symbol, color: Paint.care, opens: Self.opens(item.id)))
         }
         if let box = Rules.boxWaiting(lib, now: now) {
             out.append(Waiting(id: box.id, title: box.title, detail: box.detail, symbol: box.symbol, color: Paint.box, opens: .box))

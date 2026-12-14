@@ -17,7 +17,12 @@ final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
     static var categories: Set<UNNotificationCategory> {
         let practice = UNNotificationAction(identifier: practiceAction, title: "Practice", options: [.foreground],
                                             icon: UNNotificationActionIcon(systemImageName: "graduationcap.fill"))
-        return [UNNotificationCategory(identifier: category, actions: [practice], intentIdentifiers: [])]
+        let session = UNNotificationCategory(identifier: category, actions: [practice], intentIdentifiers: [])
+        #if os(macOS)
+        return MacNotices.categories.union([session])   // 0.6: plugged-in and silent-stop notices
+        #else
+        return [session]
+        #endif
     }
 
     func start() {
@@ -44,6 +49,13 @@ final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        #if os(macOS)
+        // 0.6 Mac notices: the button opens Time Machine settings; a tap on the notice just opens the app.
+        if response.actionIdentifier == MacNotices.openTimeMachine {
+            await MainActor.run { _ = MacNotices.openTimeMachineSettings() }
+            return
+        }
+        #endif
         guard response.notification.request.content.categoryIdentifier == Self.category else { return }
         let ask: Ask? = switch response.actionIdentifier {
         case Self.practiceAction: .practice

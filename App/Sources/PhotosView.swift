@@ -77,6 +77,7 @@ struct PhotosView: View {
 
     @ViewBuilder private var panels: some View {
         let exports = store.library.photoExports.sorted { $0.date > $1.date }
+        room
         Card("How to export", symbol: "list.number", color: Paint.photos) {
             VStack(alignment: .leading, spacing: 10) {
                 step(1, "Open Photos on the Mac and choose the three months.")
@@ -103,6 +104,28 @@ struct PhotosView: View {
                     }
             }
         }
+    }
+
+    /// Room for photos (0.6): the library's size as the Mac measured it, and when it fills the smallest swap disk.
+    private var room: some View {
+        let bytes = store.library.macReport?.photosLibraryBytes
+        let growth = MacChecks.photoGrowth(store.library)
+        return Card("Room for photos", symbol: "chart.line.uptrend.xyaxis", color: Paint.photos) {
+            FactRow(symbol: "photo.stack.fill", color: Paint.photos, name: "Library on the Mac", value: bytes.map { CopiesView.size($0) } ?? "Not measured yet")
+            if bytes != nil {
+                Label("Checked by the app", systemImage: "checkmark.seal.fill").labelStyle(CopyEvidenceLabel(color: Paint.photos))
+                    .font(.footnote).foregroundStyle(.secondary).padding(.leading, 40)
+            }
+            if let growth {
+                let sentence = MacChecks.photoGrowthSentence(growth.disk, months: growth.months) + "."
+                if growth.months < MacChecks.photoMonths { ActionLine(sentence + " Plan a bigger disk.", color: Paint.of(Health.soon)) }
+                else { Text(sentence).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+            } else {
+                Text("The Mac measures the library once a month; the forecast needs two measurements a month apart.")
+                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("photos-room")
     }
 
     private func exportRow(_ e: PhotoExport) -> some View {
