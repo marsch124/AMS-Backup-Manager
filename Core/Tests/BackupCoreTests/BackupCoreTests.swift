@@ -283,3 +283,58 @@ final class BackupCoreTests: XCTestCase {
         XCTAssertEqual(latest["MS CCC"], runs[0].date)
     }
 }
+
+final class BoxHealthTests: XCTestCase {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func json(poolStatus: String = "normal", disk2: String = "normal", temp2: Int = 38, extra: String = "") -> Data {
+        Data("""
+        {"success":true,"data":{"disks":[
+         {"name":"Drive 1","device":"/dev/sata1","model":"Invented HDD 8TB ","temp":36,"smart_status":"normal","status":"normal","exceed_bad_sector_thr":false,"below_remain_life_thr":false},
+         {"name":"Drive 2","device":"/dev/sata2","model":"Invented HDD 8TB","temp":\(temp2),"smart_status":"\(disk2)","status":"normal"\(extra)}],
+         "storagePools":[{"id":"reuse_1","status":"\(poolStatus)"}],"volumes":[{"id":"volume_1","status":"normal"}]}}
+        """.utf8)
+    }
+    func read(_ d: Data) throws -> BoxHealth { try SynologyStorageParser.parse(d, readAt: now) }
+
+    func testHealthy() throws {
+        let h = try read(json())
+        XCTAssertEqual(h.disks.count, 2); XCTAssertEqual(h.disks[0].model, "Invented HDD 8TB"); XCTAssertEqual(h.disks[0].temperatureC, 36)
+        XCTAssertEqual(h.pool, .normal)
+        XCTAssertEqual(BoxRules.headline(h, now: now).state, .fine)
+    }
+    func testDegradedNeedsYou() throws {
+        XCTAssertEqual(BoxRules.headline(try read(json(poolStatus: "degraded")), now: now).state, .needsYou)
+        XCTAssertEqual(BoxRules.headline(try read(json(poolStatus: "crashed")), now: now).state, .needsYou)
+    }
+    func testFailingDiskNeedsYou() throws {
+        let h = try read(json(disk2: "critical"))
+        XCTAssertEqual(h.disks[1].health, .failing)
+        XCTAssertEqual(BoxRules.headline(h, now: now).state, .needsYou)
+    }
+    func testWarningAndHeatWatch() throws {
+        XCTAssertEqual(BoxRules.headline(try read(json(disk2: "warning")), now: now).state, .watch)
+        XCTAssertEqual(BoxRules.headline(try read(json(temp2: 50)), now: now).state, .watch)
+        XCTAssertEqual(BoxRules.headline(try read(json(temp2: 49)), now: now).state, .fine)
+        XCTAssertEqual(BoxRules.headline(try read(json(extra: ",\"below_remain_life_thr\":true")), now: now).state, .watch)
+    }
+    func testStaleAndNone() throws {
+        let h = try read(json())
+        XCTAssertEqual(BoxRules.headline(h, now: now.addingTimeInterval(8 * 86_400)).state, .cantTell)
+        XCTAssertEqual(BoxRules.headline(h, now: now.addingTimeInterval(6 * 86_400)).state, .fine)
+        XCTAssertEqual(BoxRules.headline(nil, now: now).state, .cantTell)
+    }
+    func testTolerantAndErrors() throws {
+        let odd = Data(#"{"success":true,"data":{"disks":[{"name":"Drive 1","temp":"41"}]}}"#.utf8)
+        let h = try read(odd)
+        XCTAssertEqual(h.disks[0].health, .unknown); XCTAssertEqual(h.disks[0].temperatureC, 41); XCTAssertEqual(h.pool, .unknown)
+        XCTAssertEqual(BoxRules.headline(h, now: now).state, .watch)
+        XCTAssertThrowsError(try read(Data(#"{"success":false,"error":{"code":105}}"#.utf8))) { XCTAssertEqual($0 as? BoxParseError, .apiError(105)) }
+        XCTAssertThrowsError(try read(Data("nonsense".utf8))) { XCTAssertEqual($0 as? BoxParseError, .notStorageAnswer) }
+        XCTAssertThrowsError(try read(Data(#"{"success":true,"data":{}}"#.utf8)))
+    }
+    func testClientNeedsSettingsAndPassword() async {
+        do { _ = try await SynologyClient(config: SynologyConfig()).readHealth(); XCTFail() } catch { XCTAssertEqual(error as? SynologyError, .notConfigured) }
+        let c = SynologyClient(config: SynologyConfig(host: "box.invalid", account: "reader"), password: { _ in nil })
+        do { _ = try await c.readHealth(); XCTFail() } catch { XCTAssertEqual(error as? SynologyError, .noPassword) }
+    }
+}

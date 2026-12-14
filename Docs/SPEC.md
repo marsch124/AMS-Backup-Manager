@@ -95,3 +95,15 @@ A card shown only when something needs attention: an Apple update is waiting; bo
 - Settings carry a change date; the newer settings win between devices.
 - Reminders: if this month's session is already finished, the next reminders are next month's. They are planned again whenever a setting changes.
 - 0.1 cannot read Carbon Copy Cloner's history from inside Apple's sandbox: the clone's date is "You told us" and the app shows when the clone disk was last plugged in.
+
+## Mirror box health (prepared)
+
+Prepared in Core, no screen yet. Target: Synology DS725+, DSM 7.3. Public API: `SynologyClient(config:).readHealth()` returns a `BoxHealth` (disks: name, slot, model, temperature, health; pool status; read date); `BoxRules.headline(_:now:)` gives needs you / watch / fine / can't tell. `SynologyConfig` (address, port, account, pinned certificate) is Codable for settings; the password only in `SynologyKeychain` (this device, never iCloud, never logged).
+
+How it reads: DSM Web API over HTTPS, POST form body (password never in a URL). Login `SYNO.API.Auth` v6 `format=sid` on `entry.cgi`; then `SYNO.Storage.CGI.Storage` `load_info`; then logout. Field names and status words of `load_info` are community-known, not in Synology's published guide; the parser is tolerant (unknown reads as "not known", never a guess). SNMP was set aside: it needs SNMP switched on in DSM, has no per-disk SMART verdict without Synology's own MIB tables, and gives no pool/disk wording as simple as the Web API.
+
+Rules: pool degraded or crashed, or any disk failing: needs you now. Any warning, unknown disk/pool, or a disk at 50 °C or more: watch. Reading older than 7 days or never read: can't tell. Else fine.
+
+Self-signed certificate: never trusted silently. "Test connection" connects without any account, shows the certificate's fingerprint, and only an explicit "Trust this certificate" stores it (`pinnedCertificateSHA256`). A changed pinned certificate fails with `certificateChanged`.
+
+The screen must offer exactly: Address (and port, default 5001); Account name (a read-only DSM user; note that DSM may require the administrators group to read Storage Manager, to be checked on the real box); Password (stored in the Keychain, field never shows it again); Test connection (with the certificate question when needed, and plain-word errors for: wrong password, two-step verification on, no permission, not reachable, certificate changed); Last read (date and the headline). Reading runs on the Mac and is reported through the shared library, like the other Mac findings.
