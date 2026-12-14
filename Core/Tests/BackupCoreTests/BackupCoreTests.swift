@@ -187,7 +187,7 @@ final class BackupCoreTests: XCTestCase {
 
     // MARK: care items
     func testCareItems() {
-        XCTAssertTrue(Rules.careItems(goodLibrary(), now: now0).isEmpty)
+        XCTAssertTrue(Rules.careItems(goodLibrary(), now: now0).filter { !["drill", "letter"].contains($0.id) }.isEmpty)   // 0.6 Rescue lines: RescueRulesTests
         var lib = goodLibrary(swapB: .home)
         lib.copies[3].boughtYear = 2022
         lib.macReport = MacReport(macName: "Mac", reportedAt: ago(1), canReadTimeMachine: false, canReadCloner: true, systemVersion: "26", updateWaiting: "macOS 26.8")

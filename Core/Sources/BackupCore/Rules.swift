@@ -132,9 +132,10 @@ public enum Rules {
         }
     }
 
-    /// The newest test of all. Proof needs: it passed AND the Mac compared the two files itself.
+    /// The newest one-file test. Proof needs: it passed AND the Mac compared the two files itself.
+    /// The yearly folder drill (0.6, `folder == true`) has its own status: see `RescueRules.drillDue`.
     public static func lastRestore(_ library: Library) -> RestoreTest? {
-        library.restoreTests.max { $0.date < $1.date }
+        library.restoreTests.filter { $0.folder != true }.max { $0.date < $1.date }
     }
 
     public static func restoreStatus(_ library: Library, now: Date) -> CopyStatus {
@@ -310,6 +311,7 @@ public enum Rules {
                 items.append(CareItem(id: "old-\(copy.id)", title: "\(copy.name) is \(year - bought) years old", detail: "Disks wear out without warning. Plan a new one.", symbol: "hourglass"))
             }
         }
+        items += RescueRules.careItems(library, now: now)   // 0.6: yearly drill, December letter
         return items
     }
 

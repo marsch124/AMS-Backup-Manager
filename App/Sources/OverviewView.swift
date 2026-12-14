@@ -265,7 +265,7 @@ struct TodayStory {
             out.append(Waiting(id: "photos", title: "Photos export", detail: a, symbol: "photo.stack.fill", color: Paint.photos, opens: .photos))
         }
         for item in Rules.careItems(lib, now: now) {
-            out.append(Waiting(id: item.id, title: item.title, detail: item.detail, symbol: item.symbol, color: Paint.care, opens: item.id == "access" ? .disks : nil))
+            out.append(Waiting(id: item.id, title: item.title, detail: item.detail, symbol: item.symbol, color: Paint.care, opens: item.id == "access" ? .disks : (["drill", "letter"].contains(item.id) ? .rescue : nil)))
         }
         if let box = Rules.boxWaiting(lib, now: now) {
             out.append(Waiting(id: box.id, title: box.title, detail: box.detail, symbol: box.symbol, color: Paint.box, opens: .box))
