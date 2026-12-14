@@ -439,14 +439,16 @@ struct SessionView: View {
     }
 
     private func finishPanel(_ record: SessionRecord, back: SessionStep?) -> some View {
-        let total = record.done.count + record.later.count
+        // Count only this session's own steps, so a stale id can never make "6 of 5".
+        let total = steps.count
+        let doneCount = steps.filter { record.done.contains($0.id) }.count
         let putOff = steps.filter { record.later.contains($0.id) }
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 IconTile("flag.checkered", color: Paint.session, size: 54)
                 VStack(alignment: .leading, spacing: 4) {
                     // 0.6.1: never "all handled" when some were only put off; say how many were done.
-                    Text(putOff.isEmpty ? "All \(total) steps done" : "\(record.done.count) of \(total) done, \(putOff.count) put off")
+                    Text(putOff.isEmpty ? "All \(total) steps done" : "\(doneCount) of \(total) done, \(putOff.count) put off")
                         .font(.title3.weight(.bold))
                         .accessibilityIdentifier("session-finish-title")
                     Text(putOff.isEmpty ? "Finish the session and the app plans the next one."
