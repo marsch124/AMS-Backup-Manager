@@ -16,7 +16,7 @@ public enum RescueRules {
 
     /// How many months a your-word answer holds before it is asked again.
     public static func months(_ key: WordCheck.Key) -> Int {
-        key == .twoStep ? 12 : 1
+        MacChecks.askEvery(key)
     }
 
     public static func word(_ key: WordCheck.Key, in library: Library, now: Date) -> WordStatus {

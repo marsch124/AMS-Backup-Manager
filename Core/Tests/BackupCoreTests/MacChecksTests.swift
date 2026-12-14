@@ -63,6 +63,9 @@ final class MacChecksTests: XCTestCase {
         XCTAssertFalse(MacChecks.wordDue(WordCheck(id: "macMiniUnique", confirmedAt: ago(60), answer: true), everyMonths: 3, now: now))
         XCTAssertTrue(MacChecks.wordDue(WordCheck(id: "macMiniUnique", confirmedAt: ago(100), answer: true), everyMonths: 3, now: now))
         XCTAssertEqual(MacChecks.askEvery(.photosOriginals), 12)
+        // One rule for every page: Rescue asks as often as This Mac.
+        for key in WordCheck.Key.allCases { XCTAssertEqual(RescueRules.months(key), MacChecks.askEvery(key)) }
+        XCTAssertEqual(MacChecks.askEvery(.oneUnplugged), 1)
     }
 
     // Pick 35

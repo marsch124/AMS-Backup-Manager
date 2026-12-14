@@ -125,21 +125,17 @@ struct RescueView: View {
 
                 section("Your word", "hand.raised.fill")
                 VStack(alignment: .leading, spacing: 6) {
-                    RescueWordRow(key: .oneUnplugged, question: "At least one copy is unplugged right now",
-                                  lines: ["The swap disk at work is that copy.", "Asked every month. The app cannot see it."],
-                                  symbol: "cable.connector.slash", color: Paint.care)
+                    WordCheckRow("At least one copy is unplugged right now", key: .oneUnplugged,
+                                 hints: ["The swap disk at work is that copy.", "Asked every month. The app cannot see it."], color: Paint.care)
                     Divider()
-                    RescueWordRow(key: .twoStep, question: "Two-step sign-in is on for my Apple Account",
-                                  lines: ["Look in Settings › your name › Sign-In & Security.", "Asked once a year. The app cannot read it."],
-                                  symbol: "lock.shield.fill", color: Paint.overview)
+                    WordCheckRow("Two-step sign-in is on for my Apple Account", key: .twoStep,
+                                 hints: ["Look in Settings › your name › Sign-In & Security.", "Asked once a year. The app cannot read it."], color: Paint.overview)
                     Divider()
-                    RescueWordRow(key: .iPhoneBackup, question: "My iPhone backed up to iCloud in the last week",
-                                  lines: ["Look in Settings › your name › iCloud › iCloud Backup.", "Asked every month. The app cannot read it."],
-                                  symbol: "iphone", color: Paint.photos)
+                    WordCheckRow("My iPhone backed up to iCloud in the last week", key: .iPhoneBackup,
+                                 hints: ["Look in Settings › your name › iCloud › iCloud Backup.", "Asked every month. The app cannot read it."], color: Paint.photos)
                     Divider()
-                    RescueWordRow(key: .iPadBackup, question: "My iPad backed up to iCloud in the last week",
-                                  lines: ["Look in Settings › your name › iCloud › iCloud Backup.", "Asked every month. The app cannot read it."],
-                                  symbol: "ipad", color: Paint.disks)
+                    WordCheckRow("My iPad backed up to iCloud in the last week", key: .iPadBackup,
+                                 hints: ["Look in Settings › your name › iCloud › iCloud Backup.", "Asked every month. The app cannot read it."], color: Paint.disks)
                 }
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
                 .accessibilityIdentifier("rescue-yourword")

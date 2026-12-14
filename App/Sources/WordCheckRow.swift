@@ -2,18 +2,20 @@ import SwiftUI
 import BackupCore
 
 /// A fact the app cannot check: the person says Yes or No (0.6). Always "Your word" with the raised hand, never shown as checked.
-/// Asked again after `everyMonths`. Reusable on any page (Copies › This Mac, Rescue).
+/// Asked again after `MacChecks.askEvery` (one rule for every page). The one your-word row of the app: Copies › This Mac and Rescue.
 struct WordCheckRow: View {
     @EnvironmentObject var store: Store
     var title: String
     var key: WordCheck.Key
     var everyMonths: Int
+    /// Where to look, and that the app cannot read it: one short line each, under the question.
+    var hints: [String]
     var yes: String
     var no: String
     var color: Color
 
-    init(_ title: String, key: WordCheck.Key, everyMonths: Int? = nil, yes: String = "Yes", no: String = "No", color: Color = Paint.disks) {
-        self.title = title; self.key = key; self.everyMonths = everyMonths ?? MacChecks.askEvery(key)
+    init(_ title: String, key: WordCheck.Key, hints: [String] = [], yes: String = "Yes", no: String = "No", color: Color = Paint.disks) {
+        self.title = title; self.key = key; self.everyMonths = MacChecks.askEvery(key); self.hints = hints
         self.yes = yes; self.no = no; self.color = color
     }
 
@@ -26,7 +28,11 @@ struct WordCheckRow: View {
             IconTile("hand.raised.fill", color: color, size: 30)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                ForEach(hints, id: \.self) { line in
+                    Text(line).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 Text(status(check, due: due)).font(.footnote)
+                    .accessibilityIdentifier("word-\(key.rawValue)-status")
                     .foregroundStyle(due && check != nil ? AnyShapeStyle(Paint.of(Health.soon)) : AnyShapeStyle(.secondary))
             }
             Spacer(minLength: 6)
@@ -51,10 +57,8 @@ struct WordCheckRow: View {
     private func answer(_ word: String, value: Bool, check: WordCheck?) -> some View {
         let chosen = check?.answer == value
         return Button {
-            store.update { lib in
-                lib.wordChecks.removeAll { $0.id == key.rawValue }
-                lib.wordChecks.append(WordCheck(id: key.rawValue, confirmedAt: store.now, answer: value))
-            }
+            let now = store.now
+            store.update { RescueRules.say(key, value, now: now, in: &$0) }
         } label: {
             Text(word).font(.footnote.weight(.semibold))
                 .foregroundStyle(chosen ? .white : color)

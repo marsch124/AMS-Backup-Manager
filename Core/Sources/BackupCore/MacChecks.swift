@@ -114,11 +114,12 @@ public enum MacChecks {
 
     // MARK: Your word
 
-    /// How often each your-word check is asked again, in months.
+    /// How often each your-word check is asked again, in months. The ONE rule for every page (This Mac, Rescue).
     public static func askEvery(_ key: WordCheck.Key) -> Int {
         switch key {
+        case .oneUnplugged, .iPhoneBackup, .iPadBackup: return 1
         case .macMiniUnique: return 3
-        default: return 12
+        case .twoStep, .photosOriginals, .backblaze, .fileVault: return 12
         }
     }
 
