@@ -1,64 +1,139 @@
 import SwiftUI
 import BackupCore
 
+/// Photos: one instrument for the days since the last export, one button, then the how and the why.
 struct PhotosView: View {
     @EnvironmentObject var store: Store
     @State private var adding = false
 
     var body: some View {
-        let status = Rules.photosStatus(store.library, now: store.now)
-        let exports = store.library.photoExports.sorted { $0.date > $1.date }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                Card("Export every 3 months", symbol: "photo.fill.on.rectangle.fill", color: Paint.photos) {
-                    HStack(spacing: 8) {
-                        IconTile("photo.stack.fill", color: Paint.photos, size: 44)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("This quarter: \(Rules.quarterName(store.now))").font(.body.weight(.medium))
-                            Text(status.action ?? "The last export is recent.").font(.footnote).foregroundStyle(.secondary)
+        GeometryReader { geo in
+            let wide = geo.size.width > 640
+            ScrollView {
+                Group {
+                    if wide {
+                        HStack(alignment: .top, spacing: 28) {
+                            VStack(spacing: 0) { hero(dial: 220) }.frame(width: 320)
+                            VStack(spacing: 12) { panels }.frame(maxWidth: 440)
                         }
-                        Spacer(minLength: 4)
-                        StatusPill(status.health, text: status.text)
-                    }
-                    MainButton("Note an export", symbol: "plus", color: Paint.photos) { adding = true }
-                        .accessibilityIdentifier("photos-add")
-                }
-                Card("How to export", symbol: "list.number", color: Paint.session) {
-                    step(1, "Open Photos on the Mac and choose the three months.")
-                    step(2, "Select all, then File › Export › Export Unmodified Originals.")
-                    step(3, "Save to a folder on a disk, named like 2027 Q1.")
-                    step(4, "Come back here and note how many items it was.")
-                }
-                Card("Why this matters", symbol: "exclamationmark.triangle.fill", color: Paint.care) {
-                    Label("iCloud Photos mirrors: a photo removed by mistake is gone everywhere after 30 days.", systemImage: "icloud.fill").font(.footnote)
-                    Label("The internet copy only holds photos whose originals are downloaded on that Mac.", systemImage: "cloud.fill").font(.footnote)
-                }
-                Card("Exports so far", symbol: "tray.full.fill", color: Paint.disks) {
-                    if exports.isEmpty {
-                        Text("None yet. The first one is part of the next session.").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    ForEach(exports) { e in
-                        FactRow(symbol: "photo.fill", color: Paint.photos,
-                                name: "\(Rules.quarterName(e.date)) · \(e.date.formatted(date: .abbreviated, time: .omitted))",
-                                value: (e.itemCount.map { "\($0) items" } ?? "Count not noted") + (store.library.copies.first { $0.id == e.copyID }.map { " · \($0.name)" } ?? ""))
-                            .contextMenu {
-                                Button("Remove", role: .destructive) { store.update { lib in lib.photoExports.removeAll { $0.id == e.id }; lib.removed.append(e.id) } }
-                            }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 18)
+                    } else {
+                        VStack(spacing: 0) {
+                            hero(dial: min(geo.size.width * 0.5, 200))
+                            VStack(spacing: 12) { panels }.padding(.top, 22)
+                        }
+                        .frame(maxWidth: 560)
+                        .padding(.top, 4)
                     }
                 }
+                .pagePadding()
+                .frame(maxWidth: .infinity)
             }
-            .pagePadding()
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
         }
         .sheet(isPresented: $adding) { PhotoExportSheet { } }
     }
 
+    // MARK: The instrument
+
+    @ViewBuilder private func hero(dial: CGFloat) -> some View {
+        let status = Rules.photosStatus(store.library, now: store.now)
+        let last = store.library.photoExports.map(\.date).max()
+        let days = last.map { max(0, store.now.timeIntervalSince($0) / 86_400) }
+        let limit = Limits.photos.good
+        ZStack {
+            Circle().fill(.white.opacity(0.10)).frame(width: dial * 1.13, height: dial * 1.13)
+            AgeDial(days: days, limit: Double(limit), health: status.health,
+                    big: days.map { "\(Int($0))" } ?? "–", unit: days.map { Int($0) == 1 ? "day" : "days" } ?? "no export yet", size: dial)
+                .shadow(color: .black.opacity(0.28), radius: 18, y: 12)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(days.map { "\(Int($0)) days since the last export, \(status.health.word)" } ?? "No export yet")
+        .accessibilityIdentifier("photos-dial")
+        Text(last == nil ? "No export noted yet" : "days since the last export · may be up to \(limit)")
+            .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+            .multilineTextAlignment(.center)
+            .padding(.top, 10)
+
+        Text(Rules.quarterName(store.now)).font(.title.weight(.bold)).foregroundStyle(.white)
+            .multilineTextAlignment(.center).padding(.top, 14)
+        Text(sentence(status: status, last: last)).font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.9))
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 3).padding(.horizontal, 8)
+        MainButton("Note an export", symbol: "plus", color: Paint.photos) { adding = true }
+            .accessibilityIdentifier("photos-add")
+            .frame(maxWidth: 320)
+            .padding(.top, 18)
+    }
+
+    private func sentence(status: CopyStatus, last: Date?) -> String {
+        if let action = status.action { return action }
+        guard let last else { return "Export this quarter's photos to a disk." }
+        let due = last.addingTimeInterval(Double(Limits.photos.good) * 86_400)
+        return "All good. The next export is due by \(due.formatted(.dateTime.day().month(.wide)))."
+    }
+
+    // MARK: How, why, and what was done
+
+    @ViewBuilder private var panels: some View {
+        let exports = store.library.photoExports.sorted { $0.date > $1.date }
+        Card("How to export", symbol: "list.number", color: Paint.photos) {
+            VStack(alignment: .leading, spacing: 10) {
+                step(1, "Open Photos on the Mac and choose the three months.")
+                step(2, "Select all, then File › Export › Export Unmodified Originals.")
+                step(3, "Save to a folder on a disk, named like 2027 Q1.")
+                step(4, "Come back here and note how many items it was.")
+            }
+        }
+        Card("Why this matters", symbol: "info.circle.fill", color: Paint.care) {
+            VStack(alignment: .leading, spacing: 8) {
+                reason("trash.fill", "iCloud mirrors: a photo removed by mistake is gone everywhere after 30 days.")
+                reason("icloud.and.arrow.down.fill", "The internet copy only keeps photos whose originals are on that Mac.")
+            }
+        }
+        Card("Exports so far", symbol: "tray.full.fill", color: Paint.photos) {
+            if exports.isEmpty {
+                Text("None yet. The first one is part of the next session.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(Array(exports.enumerated()), id: \.element.id) { i, e in
+                if i > 0 { Divider().padding(.leading, 42) }
+                exportRow(e)
+                    .contextMenu {
+                        Button("Remove", role: .destructive) { store.update { lib in lib.photoExports.removeAll { $0.id == e.id }; lib.removed.append(e.id) } }
+                    }
+            }
+        }
+    }
+
+    private func exportRow(_ e: PhotoExport) -> some View {
+        let disk = store.library.copies.first { $0.id == e.copyID }?.name
+        return HStack(spacing: 12) {
+            IconTile("photo.stack.fill", color: Paint.photos, size: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Rules.quarterName(e.date)).font(.subheadline.weight(.semibold))
+                Text(e.date.formatted(date: .abbreviated, time: .omitted) + (disk.map { " · \($0)" } ?? ""))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            Text(e.itemCount.map { "\($0.formatted()) items" } ?? "Count not noted")
+                .font(.subheadline).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(n)").font(.footnote.weight(.bold)).foregroundStyle(.white)
-                .frame(width: 20, height: 20).background(Paint.session, in: Circle())
-            Text(text).font(.subheadline)
+                .frame(width: 22, height: 22).background(Paint.photos, in: Circle())
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+            Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func reason(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol).font(.subheadline).partColor(Paint.care).frame(width: 22)
+            Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
