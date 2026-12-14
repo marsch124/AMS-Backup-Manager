@@ -66,6 +66,8 @@ targets:
             CFBundleURLSchemes: [amsbackup]
             CFBundleTypeRole: Viewer
         UIApplicationSupportsIndirectInputEvents: true
+        NSSupportsLiveActivities: true
+        NSCalendarsWriteOnlyAccessUsageDescription: Puts your monthly backup session in your calendar.
         UILaunchScreen:
           UIColorName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -139,6 +141,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSCalendarsWriteOnlyAccessUsageDescription: Puts your monthly backup session in your calendar.
+        NSCalendarsUsageDescription: Puts your monthly backup session in your calendar.
         NSLocalNetworkUsageDescription: Reads the health of the two disks in your mirror box on your home network.
         NSUbiquitousContainers:
           iCloud.com.schabbauer.AMSBackupManager:

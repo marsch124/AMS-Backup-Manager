@@ -101,8 +101,10 @@ public struct RestoreTest: Codable, Identifiable, Equatable, Sendable {
     public var passed: Bool
     /// true: the two files were compared byte for byte by the Mac. false: you said it worked.
     public var compared: Bool
-    public init(id: UUID = UUID(), date: Date, copyID: UUID? = nil, passed: Bool, compared: Bool) {
-        self.id = id; self.date = date; self.copyID = copyID; self.passed = passed; self.compared = compared
+    /// true: the yearly drill, a whole folder brought back (0.6). nil/false: one file.
+    public var folder: Bool?
+    public init(id: UUID = UUID(), date: Date, copyID: UUID? = nil, passed: Bool, compared: Bool, folder: Bool? = nil) {
+        self.id = id; self.date = date; self.copyID = copyID; self.passed = passed; self.compared = compared; self.folder = folder
     }
 }
 
@@ -146,6 +148,14 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var sessionDay: Int
     public var sessionHour: Int
     public var remindersOn: Bool
+    /// 0.6: the session steps are read aloud.
+    public var readAloud: Bool = false
+    /// 0.6: a notice the day before the session: "find your disks".
+    public var dayBeforeNudge: Bool = true
+    /// 0.6: a notice the morning after the session to take the swap disk to work.
+    public var takeDiskReminder: Bool = true
+    /// 0.6 (Mac): a notice when a backup disk is plugged in, and the silent-stop alarm.
+    public var macNotices: Bool = true
     public var updatedAt: Date = .distantPast
     public init(ownerName: String = "Martin", partnerName: String = "Anna", partnerAddress: String = "",
                 sessionDay: Int = 27, sessionHour: Int = 17, remindersOn: Bool = true) {
@@ -153,7 +163,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.sessionDay = sessionDay; self.sessionHour = sessionHour; self.remindersOn = remindersOn
     }
 
-    private enum Keys: String, CodingKey { case ownerName, partnerName, partnerAddress, sessionDay, sessionHour, remindersOn, updatedAt }
+    private enum Keys: String, CodingKey { case ownerName, partnerName, partnerAddress, sessionDay, sessionHour, remindersOn, readAloud, dayBeforeNudge, takeDiskReminder, macNotices, updatedAt }
 
     /// Tolerant: a missing value reads as its default.
     public init(from decoder: Decoder) throws {
@@ -164,6 +174,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         sessionDay = try c.decodeIfPresent(Int.self, forKey: .sessionDay) ?? 27
         sessionHour = try c.decodeIfPresent(Int.self, forKey: .sessionHour) ?? 17
         remindersOn = try c.decodeIfPresent(Bool.self, forKey: .remindersOn) ?? true
+        readAloud = try c.decodeIfPresent(Bool.self, forKey: .readAloud) ?? false
+        dayBeforeNudge = try c.decodeIfPresent(Bool.self, forKey: .dayBeforeNudge) ?? true
+        takeDiskReminder = try c.decodeIfPresent(Bool.self, forKey: .takeDiskReminder) ?? true
+        macNotices = try c.decodeIfPresent(Bool.self, forKey: .macNotices) ?? true
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
     }
 }
@@ -177,10 +191,77 @@ public struct MacReport: Codable, Equatable, Sendable {
     public var canReadCloner: Bool
     public var systemVersion: String
     public var updateWaiting: String?
-    public init(macName: String, reportedAt: Date, canReadTimeMachine: Bool, canReadCloner: Bool, systemVersion: String, updateWaiting: String? = nil) {
+    // 0.6 readings. nil = the Mac could not read it, so it is never shown as checked.
+    /// The Mac's own SSD: percent of its rated life used, spare left, and the drive's own warning flag.
+    public var ssdUsedPercent: Int?
+    public var ssdSparePercent: Int?
+    public var ssdWarning: Bool?
+    /// FileVault on the Mac's own disk.
+    public var fileVaultOn: Bool?
+    /// Backblaze's own record on this Mac: last finished backup and files still to send.
+    public var backblazeLast: Date?
+    public var backblazeRemaining: Int?
+    /// Size of the Photos library on this Mac, and whether its originals are all on this Mac.
+    public var photosLibraryBytes: Int64?
+    public var photosOriginalsHere: Bool?
+    public init(macName: String, reportedAt: Date, canReadTimeMachine: Bool, canReadCloner: Bool, systemVersion: String, updateWaiting: String? = nil,
+                ssdUsedPercent: Int? = nil, ssdSparePercent: Int? = nil, ssdWarning: Bool? = nil, fileVaultOn: Bool? = nil,
+                backblazeLast: Date? = nil, backblazeRemaining: Int? = nil, photosLibraryBytes: Int64? = nil, photosOriginalsHere: Bool? = nil) {
         self.macName = macName; self.reportedAt = reportedAt; self.canReadTimeMachine = canReadTimeMachine
         self.canReadCloner = canReadCloner; self.systemVersion = systemVersion; self.updateWaiting = updateWaiting
+        self.ssdUsedPercent = ssdUsedPercent; self.ssdSparePercent = ssdSparePercent; self.ssdWarning = ssdWarning; self.fileVaultOn = fileVaultOn
+        self.backblazeLast = backblazeLast; self.backblazeRemaining = backblazeRemaining
+        self.photosLibraryBytes = photosLibraryBytes; self.photosOriginalsHere = photosOriginalsHere
     }
+}
+
+/// A fact the app cannot check for itself: the person says so. Always shown as "your word", never as checked (0.6).
+/// Fixed ids, see `WordCheck.Key`.
+public struct WordCheck: Codable, Identifiable, Equatable, Sendable {
+    public enum Key: String, CaseIterable, Sendable {
+        case macMiniUnique, iPhoneBackup, iPadBackup, twoStep, photosOriginals, backblaze, fileVault, oneUnplugged
+    }
+    public var id: String
+    public var confirmedAt: Date
+    /// true: fine (yes, done, on). false: not fine.
+    public var answer: Bool
+    public init(id: String, confirmedAt: Date, answer: Bool) { self.id = id; self.confirmedAt = confirmedAt; self.answer = answer }
+}
+
+/// A month's session left out on purpose, with the reason (0.6).
+public struct SessionSkip: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var month: String
+    public var reason: String
+    public var at: Date
+    public init(id: UUID = UUID(), month: String, reason: String, at: Date) { self.id = id; self.month = month; self.reason = reason; self.at = at }
+}
+
+/// Where a recovery key or code is kept: the PLACE only, never the key itself (0.6).
+public struct KeyPlace: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var what: String
+    public var place: String
+    public var updatedAt: Date
+    public init(id: UUID = UUID(), what: String, place: String, updatedAt: Date) { self.id = id; self.what = what; self.place = place; self.updatedAt = updatedAt }
+}
+
+/// A disk taken out of service (0.6). The copy itself is removed; this keeps the record.
+public struct RetiredDisk: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var date: Date
+    /// true: you said it was erased before it left the house.
+    public var erased: Bool
+    public init(id: UUID = UUID(), name: String, date: Date, erased: Bool) { self.id = id; self.name = name; self.date = date; self.erased = erased }
+}
+
+/// The Photos library's size on a day, measured by the Mac (0.6), for "disk full in N months".
+public struct SizeSample: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var date: Date
+    public var bytes: Int64
+    public init(id: UUID = UUID(), date: Date, bytes: Int64) { self.id = id; self.date = date; self.bytes = bytes }
 }
 
 public struct Library: Codable, Equatable, Sendable {
@@ -198,19 +279,32 @@ public struct Library: Codable, Equatable, Sendable {
     public var boxHealth: BoxHealth?
     /// Where the mirror box is and which account reads it. Never the password.
     public var box: BoxSettings?
+    // 0.6
+    public var wordChecks: [WordCheck]
+    public var skips: [SessionSkip]
+    public var keyPlaces: [KeyPlace]
+    public var retired: [RetiredDisk]
+    public var photoSizes: [SizeSample]
+    /// When the yearly letter for the partner was last made.
+    public var letterMadeAt: Date?
 
     public static let currentFormat = 1
 
     public init(copies: [BackupCopy] = [], photoExports: [PhotoExport] = [], restoreTests: [RestoreTest] = [],
                 sessions: [SessionRecord] = [], rescue: Rescue = Rescue(), settings: AppSettings = AppSettings(),
-                macReport: MacReport? = nil, removed: [UUID] = [], boxHealth: BoxHealth? = nil, box: BoxSettings? = nil) {
+                macReport: MacReport? = nil, removed: [UUID] = [], boxHealth: BoxHealth? = nil, box: BoxSettings? = nil,
+                wordChecks: [WordCheck] = [], skips: [SessionSkip] = [], keyPlaces: [KeyPlace] = [], retired: [RetiredDisk] = [],
+                photoSizes: [SizeSample] = [], letterMadeAt: Date? = nil) {
         self.formatVersion = Self.currentFormat
         self.copies = copies; self.photoExports = photoExports; self.restoreTests = restoreTests
         self.sessions = sessions; self.rescue = rescue; self.settings = settings; self.macReport = macReport; self.removed = removed
         self.boxHealth = boxHealth; self.box = box
+        self.wordChecks = wordChecks; self.skips = skips; self.keyPlaces = keyPlaces; self.retired = retired
+        self.photoSizes = photoSizes; self.letterMadeAt = letterMadeAt
     }
 
-    private enum Keys: String, CodingKey { case formatVersion, copies, photoExports, restoreTests, sessions, rescue, settings, macReport, removed, boxHealth, box }
+    private enum Keys: String, CodingKey { case formatVersion, copies, photoExports, restoreTests, sessions, rescue, settings, macReport, removed, boxHealth, box,
+        wordChecks, skips, keyPlaces, retired, photoSizes, letterMadeAt }
 
     /// Tolerant: a missing part reads as empty, so an older file still opens.
     public init(from decoder: Decoder) throws {
@@ -227,6 +321,12 @@ public struct Library: Codable, Equatable, Sendable {
         // The box parts are extras: a part this build cannot read is dropped, never the whole file.
         boxHealth = (try? c.decodeIfPresent(BoxHealth.self, forKey: .boxHealth)) ?? nil
         box = (try? c.decodeIfPresent(BoxSettings.self, forKey: .box)) ?? nil
+        wordChecks = (try? c.decodeIfPresent([WordCheck].self, forKey: .wordChecks)) ?? []
+        skips = (try? c.decodeIfPresent([SessionSkip].self, forKey: .skips)) ?? []
+        keyPlaces = (try? c.decodeIfPresent([KeyPlace].self, forKey: .keyPlaces)) ?? []
+        retired = (try? c.decodeIfPresent([RetiredDisk].self, forKey: .retired)) ?? []
+        photoSizes = (try? c.decodeIfPresent([SizeSample].self, forKey: .photoSizes)) ?? []
+        letterMadeAt = try? c.decodeIfPresent(Date.self, forKey: .letterMadeAt)
     }
 
     /// The plan agreed on 14 Dec 2026: five copies, none proven yet.

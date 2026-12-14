@@ -397,6 +397,18 @@ public enum Rules {
         // The mirror box: the newest reading wins, and the newest settings win.
         if let hb = b.boxHealth, hb.readAt > (a.boxHealth?.readAt ?? .distantPast) { out.boxHealth = hb }
         if let sb = b.box, sb.updatedAt > (a.box?.updatedAt ?? .distantPast) { out.box = sb }
+        // 0.6: your-word checks by key, the newest answer wins; place notes the newest edit; the rest join by id.
+        var words = Dictionary(a.wordChecks.map { ($0.id, $0) }, uniquingKeysWith: { x, y in x.confirmedAt >= y.confirmedAt ? x : y })
+        for w in b.wordChecks where w.confirmedAt > (words[w.id]?.confirmedAt ?? .distantPast) { words[w.id] = w }
+        out.wordChecks = words.values.sorted { $0.id < $1.id }
+        out.skips = join(a.skips, b.skips).filter { !out.removed.contains($0.id) }
+        var places = Dictionary(a.keyPlaces.map { ($0.id, $0) }, uniquingKeysWith: { x, y in x.updatedAt >= y.updatedAt ? x : y })
+        for p in b.keyPlaces where p.updatedAt > (places[p.id]?.updatedAt ?? .distantPast) { places[p.id] = p }
+        var seenP = Set<UUID>()
+        out.keyPlaces = (a.keyPlaces.map(\.id) + b.keyPlaces.map(\.id)).filter { seenP.insert($0).inserted }.compactMap { places[$0] }.filter { !out.removed.contains($0.id) }
+        out.retired = join(a.retired, b.retired).filter { !out.removed.contains($0.id) }
+        out.photoSizes = join(a.photoSizes, b.photoSizes).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
+        out.letterMadeAt = [a.letterMadeAt, b.letterMadeAt].compactMap { $0 }.max()
         return out
     }
 }
