@@ -218,7 +218,7 @@ enum Guide {
             version: "0.6.2", date: "14 Dec 2026",
             summary: "Every word is now easy to read, on iPhone and Mac, by day and by night.",
             new: [
-                "A tap on Bring it back or It differs before choosing a copy now says: Choose the copy first, at the top.",
+                "Restore: a tap on It came back fine or It did not work before choosing a copy now says: Choose the copy first, at the top.",
             ],
             changed: [
                 "Mac: Done and its esc sign on a sheet are now dark on the pale bar; before they were white on light grey and could not be read.",
