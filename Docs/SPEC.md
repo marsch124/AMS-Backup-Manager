@@ -1,4 +1,4 @@
-# AMS Backup Manager: specification, version 0.2 (14 Dec 2026)
+# AMS Backup Manager: specification, version 0.6 (14 Dec 2026)
 
 ## Purpose
 A read-only watcher and guide for one person's backups. It never copies, moves or removes anything on a disk. It looks at dates, tells plainly how fresh each copy is, walks through a monthly session, and prepares a message to a partner. One shared codebase for Mac and iPhone/iPad.
@@ -40,6 +40,13 @@ A read-only watcher and guide for one person's backups. It never copies, moves o
 | Raised hand | Your word, not proof |
 | House / office building / cloud | At home / at work / on the internet |
 | Full-colour capsule | The main action of the page |
+| Skip sign (forward.end) | A skipped month (0.6) |
+| Dashed ring (year strip) | This month is still open (0.6) |
+| Empty ring (year strip) | A missed month (0.6) |
+| Speaker | Read aloud (0.6) |
+| Sunset | The evening-before notice (0.6) |
+| Menu bar mark | The headline's health sign: tick, clock, cross or question mark (0.6) |
+| Raised hand on a your-word row | Your word (same meaning as before) |
 
 Each sign is drawn in the guide with the app's own parts on a small piece of the backdrop.
 
@@ -212,6 +219,9 @@ Every shortcut works wherever there is a keyboard (Mac, iPad); the grey key sign
 | Mirror box | ⌘K, ⌘R | Connect the box, Read again |
 | Rescue | ⌘E, ⌘P | Edit, Share or print |
 | Settings | ⌘E, H, W, S | Change session and names, How it works, What's new, Signs in this app |
+| Session (0.6) | ⌘G, ⌘D, ⌘J, ⌘Y | Say it again (read aloud), Put it in my calendar / Update calendar, Note it in PARAGON (finished page), Year review (Dec, Jan) |
+| Rescue (0.6) | ⌘P, ⌘T, ⌘L, ⌘D, ⌘K | Print or save the rescue sheet, Send as text, Make this year's letter, Start the yearly drill, Add a key place |
+| Any 0.6 sheet | esc / ⌘S | Cancel / Save (skip sheet, key place sheet) |
 
 The clone note installer (`Install Clone Note.command`) now asks through the normal macOS password box (`do shell script … with administrator privileges`); the path is passed as an argument, never pasted into the command.
 
@@ -232,3 +242,74 @@ The clone note installer (`Install Clone Note.command`) now asks through the nor
 - Reminder button: see Reminders. Debug argument `-noteAction practice|session` acts as if the button / the notice was tapped.
 - End card (0.5.1): `Store.endPractice()` sets `practiceEnded`; RootView shows `PracticeReady` "You're ready" with three lines (copies back; next session from `Rules.afterPractice`; the reminder's Practice button). `Rules.afterPractice`: this month's session day passed and not finished → `.openNow` (card offers Start the session ⌘↩ / Later esc); otherwise `.next(date)` — this month's day, or next month's if this month is done (card: Done ⌘↩/esc). Data test `testAfterPractice`; `testPractice` checks the card appears.
 - Screen test: `testPracticeOffer` (offer on first start, Start practice shows the bar; `-noteAction practice` shows the bar, no offer).
+
+
+## Version 0.6 (14 Dec 2026)
+New optional fields only; an older file opens, and a 0.6 file opens in an older build without loss of the rest. Practice and sample mode write nothing, send no notice, no calendar entry, no Live Activity and open nothing in PARAGON.
+
+### Evidence per fact (checked by the app, or your word)
+| Fact | Who says so |
+|---|---|
+| Disk plugged in, its free room and size | Checked by the app (Mac) |
+| Time Machine ran, silent stop | Checked by the app (Mac) |
+| Mac's own SSD wear, spare, warning flag | Checked by the app (NVMe SMART; proven in the sandbox on the dev Mac) |
+| Backblaze last finished backup | Checked by the app, UNPROVEN on a real Backblaze (not installed); files remaining stays empty |
+| FileVault | Your word. The Mac app's own question says "false" inside the sandbox even when it is on, so only "true" is trusted; "off" is cared about only when you said No |
+| Photos library size | Checked by the app (measured by the Mac) |
+| Photos keeps the originals on this Mac | Your word, asked yearly |
+| Nothing is only on the Mac mini | Your word, asked every 3 months |
+| One copy unplugged now; iPhone and iPad backed up to iCloud | Your word, asked monthly |
+| Two-step sign-in | Your word, asked yearly |
+| Mirror box size limit, update waiting | Checked by the app in principle, UNPROVEN: the reading is tolerant and the box is not here; the card says "Unverified until the box is here" |
+| Yearly folder drill | Your word (`compared` is always false); never undoes the monthly one-file proof |
+| Letter, key places, retired disk, "I erased the disk" | Your word / what you typed |
+| Calendar entry, Live Activity, read aloud | Not proven on a real device |
+
+### Mac checks (`MacChecks`, `MacNotices`, `MacProbe`)
+- Plug-in: the disk's mount matches the volume id; a known disk's "last plugged in", free room and whole size are written at once (no 6-hour wait); Time Machine is read again now and 15 minutes later. Notice "Swap disk A is plugged in" with the button "Open Time Machine settings" (the app cannot start Time Machine). Off with Settings, On this Mac, Mac notices. Never in practice or sample.
+- Silent stop: the mirror box, or a Time Machine disk plugged in without a break (in memory, Mac only), quiet for more than 3 days while the Mac reported within a day: Today "Time Machine has gone quiet" and one Mac notice a day.
+- Filling up: free room under 10 % of the disk, or under 100 GB: Today "Swap disk A is 92 % full" (or "has 80 GB free" when the size is not known).
+- Mac's own disk: care only at 80 % worn or more, under 10 % spare, or the drive's warning flag.
+- Photos room: the smallest swap disk's free room divided by the library's growth (at least 25 days of samples; 30.44 days a month); under 6 months is a care item. The library is measured at most daily off the main thread (a large one takes about 70 seconds); a sample is stored at most monthly.
+- Your word asked again: Mac mini every 3 months, the rest every 12 (Rescue rows: monthly or yearly, see below).
+- Menu bar (Mac): the headline's health sign (tick, clock, cross, question mark); its menu has the headline, the subtitle, each copy as "name · age", Open and Quit. Switch "Mark in the menu bar" is per Mac. Colour in the menu bar not yet seen; the shape carries the meaning.
+- Debug: `-readSelfTest` runs the Mac readers in the sandbox, prints and quits; nothing is saved.
+
+### Session (`SessionRules`, `SessionExtras`)
+- Read aloud: `settings.readAloud` (synced, default off); title and detail are spoken when a step appears (British English voice); stops when leaving the page; "Say it again" ⌘G.
+- Day before: 18:00 the day before the session; names the home swap disk and the full clone. None when the month is done or skipped. Switch "The evening before: find your disks" (default on).
+- Take the disk: after a finished session whose swap step was done, the next weekday at 07:30 (Saturday and Sunday are skipped); names the swap step's own disk. Switch "Next workday: take the swap disk to work" (default on).
+- This year: 12 cells January to December: done, skipped, missed (past, neither), open (this month, dashed ring), future (faint dot); "N of 12 months done". A tap on a skipped cell says the reason.
+- Skip: reasons Away, Ill, Disks elsewhere, Other (own text); the month has no reminders and no day-before notice; "Do the session after all" removes the skip (its id goes into removed). Two or more skips in a row give a care line. Today shows "Skipped: Away · next 27 April" instead of Start.
+- Calendar: one monthly repeating "Backup session" on the session day and hour, 1 hour, alert at start, link `amsbackup://session`; write-only access; "Update calendar" needs full access to find and move it (refused: it says how to move it by hand; gone: a new one is added). The event id is kept per device, so a Mac and an iPhone give two events. Unproven on a real device.
+- PARAGON note: `amspara://capture?text=…&target=inbox`, "Backup session done 27 Mar 2027 (AMS Backup Manager). 4 of 5 copies fresh. Restore test: passed, compared by the Mac." Not compared: "passed, your word".
+- Lock Screen (iPhone, Live Activity): "Backup session · step 3 of 7", title and a bar; Dynamic Island compact "3/7". Updated on each step; ended at Finish and when the page closes. Unproven.
+- Year review "2026 in backups": shows in December (this year) and January (last year): sessions done of 12, restore tests passed (how many compared by the Mac), photo exports, months skipped, disks retired, longest time between sessions (the oldest a copy got is not kept); Share as text.
+- The partner message adds "The disks: …" when the rescue page says where.
+
+### Rescue (`RescueRules`, `RescuePaper`, `RescueChecklists`, `RescueKeys`)
+- Five groups: For Anna, Your word, When something happens, Keys, Drill.
+- Rescue sheet: A4 PDF, 2 pages (page 1 the rescue fields and the printed date; page 2 each copy with its last date marked checked by the app or your word, and the key places). Never holds a secret. iPhone and iPad share sheet; Mac opens it in Preview. Practice or sample: nothing is printed.
+- Letter: one page from the owner to the partner (what the copies are, where the disks are, who to call, keep it with the rescue sheet). Sets `letterMadeAt`. Due again after 365 days; a care line in December.
+- Drill: a whole folder brought back, 6 steps; stored as a RestoreTest with `folder: true, compared: false`. Due when none was done in the last 365 days; care line on Today.
+- Key places: what and where, with 5 suggestions; the sheet refuses text that looks like a key (4 or more dashed groups of 4 or more characters, or a run of 20 or more letters and digits that has both). Warning: "Write only WHERE it is, never the key itself."
+- Guides (ticks kept only while the page is open): Mac stolen (shows the FileVault line only when the Mac reported it), new Mac, ransomware (asks "At least one copy is unplugged right now", your word), retire a disk (shows the other copies' real status and warns if one is not fresh; "I erased the disk" is your word; "Retire this disk" asks to confirm, adds a RetiredDisk and removes the copy).
+- Your-word rows on Rescue: one copy unplugged and iPhone and iPad backup (monthly), two-step sign-in (yearly).
+- Siri: `HowAreMyBackupsIntent`, phrases "How are my backups in AMS Backup Manager" and "Check my backups in AMS Backup Manager". It does not open the app and only reads the saved file. Example: "1 of 2 copies are fresh. Swap disk B needs you most: late, 71 days ago."
+
+### Mirror box (0.6)
+`SynologyExtrasParser` reads the Time Machine folder's size limit and whether an update waits, after `load_info`, and never fails the reading. Stored as optional `timeMachineShare`, `updateWaiting`, `updateVersion` on `BoxHealth`. Card "Time Machine folder and updates". Response shapes are unproven until a real box answers.
+
+### Stored data (0.6 fields, all optional)
+- `Settings`: `readAloud` (false), `dayBeforeNudge` (true), `takeDiskReminder` (true), `macNotices` (true).
+- `BackupCopy.totalBytes`; `RestoreTest.folder`.
+- `MacReport`: `ssdUsedPercent`, `ssdSparePercent`, `ssdWarning`, `fileVaultOn`, `backblazeLast`, `backblazeRemaining`, `photosLibraryBytes`, `photosOriginalsHere`.
+- `Library`: `wordChecks` (id = key: macMiniUnique, iPhoneBackup, iPadBackup, twoStep, photosOriginals, backblaze, fileVault, oneUnplugged; answer, date), `skips`, `keyPlaces`, `retired`, `photoSizes`, `letterMadeAt`.
+- Merge: your-word answers the newest wins per key; key places the newest edit wins; skips, retired and sizes join by id (removed ids stay removed); `letterMadeAt` the latest.
+- Per device (not synced): the calendar event id, the menu bar switch.
+
+### In-app guide (0.6)
+New part "On this Mac and where it shows" (picture guide-thismac). Picture names referenced by 0.6 texts: guide-thismac (new); retaken: guide-overview, guide-session, guide-disks, guide-box, guide-photos, guide-rescue, guide-keys.
+
+### Unproven in 0.6
+Backblaze reading (not installed), the mirror box size limit and update (box not here), FileVault (the Mac app cannot confirm it), Photos originals, the Mac mini, iPhone and iPad backup and two-step sign-in (your word), the calendar entry and Live Activity (no real device), the printed PDF opening in Preview from the sandbox.

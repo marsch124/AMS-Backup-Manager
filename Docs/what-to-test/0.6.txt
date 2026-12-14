@@ -1,0 +1,17 @@
+AMS Backup Manager 0.6
+
+iPhone and iPad
+1. Today: look at the care lines; each one opens its page.
+2. Session: start the session, switch on the speaker and listen to a step.
+3. Session: look at the This year strip; try Skip this month, then Do the session after all.
+4. Session: try Put it in my calendar and check the entry (not tried on a real device yet).
+5. Rescue: print or save the rescue sheet, make this year's letter, add a key place.
+6. Rescue: answer a your-word row with Yes or No.
+7. Lock Screen: while a session runs, look for the card with the step.
+
+Mac
+1. Plug in a swap disk: its date should update at once, and a notice may appear.
+2. Copies, This Mac: look at the disk wear and answer the FileVault row.
+3. Menu bar: look for the health mark; switch it off in Settings, On this Mac.
+4. Photos: find Room for photos.
+5. Not here yet, so unproven: Backblaze, the mirror box limit and update.
