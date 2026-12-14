@@ -347,6 +347,11 @@ public enum Rules {
         } else {
             lines.append("Not fresh: " + rest.map { "\($0.name) (\(status(of: $0, now: now).text.lowercased()))" }.joined(separator: ", ") + ".")
         }
+        // 0.6: where the disks are, from the rescue page, when it is filled in.
+        let whereDisks = library.rescue.whereDisks.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !whereDisks.isEmpty {
+            lines.append("The disks: " + whereDisks + (whereDisks.hasSuffix(".") ? "" : "."))
+        }
         lines.append("The rescue page says what to do if I am not there.")
         return lines.joined(separator: " ")
     }
