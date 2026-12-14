@@ -24,7 +24,7 @@ struct ThisMacPanel: View {
                 WordCheckRow("FileVault is on", key: .fileVault)
             }
             Divider().padding(.leading, 40)
-            fact("cloud.fill", "Backblaze", backblazeText, id: "thismac-backblaze", checked: backblazeChecked)
+            fact("cloud.fill", "Backblaze", backblaze.text, id: "thismac-backblaze", checked: backblaze.checked)
             Divider().padding(.leading, 40)
             fact("photo.stack.fill", "Photos library", report?.photosLibraryBytes.map { CopiesView.size($0) }, id: "thismac-photos",
                  missing: "Not measured yet")
@@ -45,21 +45,21 @@ struct ThisMacPanel: View {
     }
 
     /// Backblaze: the Mac's own finding wins (it can tell "not found" from "can't read"); elsewhere the report.
-    private var backblazeText: String? {
+    /// No date in the report can mean "not there" or "could not read": then "Can't check", never "not found".
+    private var backblaze: (text: String?, checked: Bool) {
         #if os(macOS)
         if !store.isSample {
             switch probe.backblaze {
-            case .found(let d): return "Last backup " + Rules.ageText(d, now: store.now).lowercased()
-            case .notFound: return "Not found on this Mac"
-            case .unreadable: return nil
+            case .found(let d): return ("Last backup " + Rules.ageText(d, now: store.now).lowercased(), true)
+            case .notFound: return ("Not found on this Mac", true)
+            case .unreadable: return (nil, false)
             case .notChecked: break
             }
         }
         #endif
-        if let d = report?.backblazeLast { return "Last backup " + Rules.ageText(d, now: store.now).lowercased() }
-        return report == nil ? nil : "Not found on the Mac"
+        if let d = report?.backblazeLast { return ("Last backup " + Rules.ageText(d, now: store.now).lowercased(), true) }
+        return (nil, false)
     }
-    private var backblazeChecked: Bool { report?.backblazeLast != nil }
 
     /// A fact the Mac read. No value: "Can't check" (grey question mark), never a guess.
     private func fact(_ symbol: String, _ name: String, _ value: String?, id: String, checked: Bool = true,
