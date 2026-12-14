@@ -135,3 +135,50 @@ struct PracticeRow: View {
         .accessibilityIdentifier("practice-start")
     }
 }
+
+/// First start on a device: offers the practice round once, for a newcomer (0.5).
+struct PracticeOffer: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var nav: Nav
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(spacing: 14) {
+            IconTile("graduationcap.fill", color: Paint.practice, size: 56)
+            Text("New here?").font(.title2.weight(.bold))
+            VStack(alignment: .leading, spacing: 6) {
+                Label("A three-minute practice round shows you the whole app.", systemImage: "play.circle.fill")
+                Label("It uses invented copies; nothing you do is saved.", systemImage: "lock.circle.fill")
+                Label("Later: Settings, first row \"Practice round\".", systemImage: "gearshape.circle.fill")
+            }
+            .font(.subheadline)
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            MainButton("Start practice", symbol: "graduationcap.fill", color: Paint.practice, key: .cmdReturn) {
+                store.practiceOfferSeen()
+                dismiss()
+                withAnimation(.snappy) { store.startPractice(); nav.go(.overview) }
+            }
+            .accessibilityIdentifier("offer-start")
+            Button { store.practiceOfferSeen(); dismiss() } label: { KeyedWord("Not now", "esc") }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("offer-not-now")
+        }
+        .padding(22)
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity)
+        .presentationDetents([.medium])
+        .presentationBackground(Self.solid)
+        .screenMark("practice-offer")
+        // Seen once it shows, even if the app is quit with the card open.
+        .onAppear { if !ProcessInfo.processInfo.arguments.contains("-sample") { UserDefaults.standard.set(true, forKey: Store.offeredKey) } }
+    }
+    private static var solid: Color {
+        #if os(iOS)
+        Color(uiColor: .systemBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
+    }
+}

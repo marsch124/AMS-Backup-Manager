@@ -30,6 +30,7 @@ final class Store: ObservableObject {
 
     func startPractice() {
         guard !practice else { return }
+        if offerPractice { practiceOfferSeen() }    // started another way (reminder, P): the offer is done too
         realLibrary = library
         practiceDone = []
         practice = true                      // first: from here on nothing is saved or sent to the widget
@@ -43,6 +44,16 @@ final class Store: ObservableObject {
         library = real                       // exactly what was there before
         realLibrary = nil
         reload()                             // and anything another device changed meanwhile
+    }
+
+    // MARK: First start
+    /// The practice round is offered once on each device, at its first start, for a newcomer (0.5).
+    @Published var offerPractice = false
+    static let offeredKey = "practiceOffered"
+    /// Called when the offer closes, whichever way: it never comes back on this device.
+    func practiceOfferSeen() {
+        if !launchedSample { UserDefaults.standard.set(true, forKey: Self.offeredKey) }
+        offerPractice = false
     }
 
     /// Ticks a thing off the practice list. Does nothing outside practice.
@@ -59,6 +70,7 @@ final class Store: ObservableObject {
             launchedSample = true
             fixedNow = SampleData.now
             library = args.contains("-empty") ? Library.starter(now: SampleData.now) : SampleData.library
+            offerPractice = args.contains("-firstStart")
             #if DEBUG
             if args.contains("-practice") { DispatchQueue.main.async { self.startPractice(); self.practiced("copy"); self.practiced("rescue") } }
             #endif
@@ -67,6 +79,7 @@ final class Store: ObservableObject {
         launchedSample = false
         fixedNow = nil
         library = Library.starter()
+        offerPractice = !UserDefaults.standard.bool(forKey: Self.offeredKey)
         let local = Self.localURL()
         if let data = try? Data(contentsOf: local), let lib = try? Self.decoder.decode(Library.self, from: data) { library = lib }
         fileURL = local

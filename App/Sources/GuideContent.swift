@@ -99,7 +99,9 @@ enum Guide {
             "Tap it to open the Today page.",
         ]),
         GuidePart(id: "practice", title: "Practice round", symbol: "graduationcap.fill", colorName: "practice", picture: "guide-practice", lines: [
+            "The first start on a device offers it once: Start practice or Not now.",
             "Start it from Settings or Today, or press P.",
+            "Forgot how it works? The monthly reminder has a Practice button.",
             "The dark bar says you are practising: nothing is saved.",
             "Five things to try; each ticks itself when done.",
             "Tap a line to go to its page.",
@@ -154,6 +156,19 @@ enum Guide {
     ]
 
     static let whatsNew: [WhatsNewEntry] = [
+        WhatsNewEntry(
+            version: "0.5", date: "14 Dec 2026",
+            summary: "The practice round now finds you: once on first start, and in the monthly reminder.",
+            new: [
+                "First start on a device: a card \"New here?\" offers the practice round, with Start practice (⌘↩) and Not now (esc). It comes once per device, whichever you pick; good for a newcomer such as Anna.",
+                "The monthly reminder has a Practice button (press and hold it on the iPhone, or Options on the Mac). It opens the app straight into a practice round, for when you have forgotten how it works.",
+                "A tap on the reminder itself now opens the Session page.",
+            ],
+            changed: [
+                "A reminder that arrives while the app is open now shows as a banner with sound (before, it stayed silent).",
+                "How it works › Practice round tells both new ways in.",
+            ],
+            fixed: []),
         WhatsNewEntry(
             version: "0.4", date: "14 Dec 2026",
             summary: "A practice round: try everything with invented copies, nothing is saved.",

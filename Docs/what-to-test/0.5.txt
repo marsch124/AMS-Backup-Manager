@@ -1,0 +1,12 @@
+AMS Backup Manager 0.5: the practice round now finds you.
+
+On the iPhone or iPad
+1. Open the app once after the update: a card "New here?" offers a practice round. Press Not now. Quit and reopen: it does not come back.
+2. Long-press the next backup reminder (or wait for the 27th): it has a Practice button. Press it: the app opens in a practice round.
+3. Tap the reminder itself: the app opens on Session.
+
+On the Mac
+1. The same "New here?" card on first open; esc = Not now, ⌘↩ = Start practice.
+2. In the reminder, Options › Practice starts a practice round.
+
+Tip for Anna: on her first start she can press Start practice and try everything; nothing she does is saved.

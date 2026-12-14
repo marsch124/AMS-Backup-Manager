@@ -35,6 +35,7 @@ enum Reminders {
                 content.title = "AMS Backup Manager"
                 content.body = lines[i]
                 content.sound = .default
+                content.categoryIdentifier = NoteHandler.category   // carries the "Practice" button
                 let parts = Rules.calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
                 center.add(UNNotificationRequest(identifier: ids[i], content: content,
                                                  trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))

@@ -134,6 +134,8 @@ struct BackupManagerApp: App {
     @StateObject private var probe = MacProbe()
     #endif
 
+    init() { NoteHandler.shared.start() }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -157,7 +159,17 @@ struct BackupManagerApp: App {
                     probe.refresh()
                     #endif
                 }
-                .task { Reminders.plan(store: store) }
+                .task {
+                    Reminders.plan(store: store)
+                    NoteHandler.shared.attach(store: store, nav: nav)
+                    #if DEBUG
+                    // Screen test: "-noteAction practice" acts as if the reminder's Practice button was pressed.
+                    let a = ProcessInfo.processInfo.arguments
+                    if let i = a.firstIndex(of: "-noteAction"), i + 1 < a.count {
+                        NoteHandler.shared.receive(a[i + 1] == "practice" ? .practice : .session)
+                    }
+                    #endif
+                }
                 .onChange(of: store.library.settings) { _, _ in Reminders.plan(store: store) }
                 .onOpenURL { url in
                     if url.host == "session" { nav.go(.session) }
@@ -189,6 +201,11 @@ struct RootView: View {
     @EnvironmentObject var nav: Nav
 
     var body: some View {
+        content
+            .sheet(isPresented: $store.offerPractice, onDismiss: { store.practiceOfferSeen() }) { PracticeOffer() }
+    }
+
+    @ViewBuilder private var content: some View {
         #if os(macOS)
         GeometryReader { geo in
             // Pictures only ("-as 1728 1079"): draw the page as that bigger window would show it, shrunk to this screen.

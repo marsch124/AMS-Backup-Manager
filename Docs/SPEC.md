@@ -90,6 +90,7 @@ The session shows one step at a time. A step can be put off with "Later"; it the
 
 ## Reminders
 Three, then quiet: on the day, 2 days later, 5 days later. Can be switched off in Settings. A finished session stops them.
+Since 0.5 every reminder carries the category `session` (`NoteHandler`) with one button, "Practice" (graduation cap, opens the app): it starts a practice round on Today. A tap on the reminder itself opens Session. A tap that launches the app waits until the screens are ready (`NoteHandler.attach`). While the app is open a reminder now shows as a banner with sound (before 0.5 it was silent).
 
 ## Photos
 Every quarter the photos are exported (Unmodified Originals) to a disk. The app shows the last export date and the quarter's name.
@@ -224,3 +225,9 @@ The clone note installer (`Install Clone Note.command`) now asks through the nor
 - End: `Store.endPractice()` puts the held library back exactly, then reads iCloud again for anything another device saved meanwhile, and opens Today.
 - The practice round is not remembered: quitting the app mid-round starts normally next time with your own copies.
 - Screen test: `testPractice` (start from Settings, Start session ticks the line, End removes the bar).
+
+### Practice offer and reminder button (0.5)
+- First start: `Store.offerPractice` is true when the device has never shown the offer (`UserDefaults` key `practiceOffered`, per device, not synced). RootView shows the sheet `PracticeOffer`: "New here?", three lines, main button Start practice (⌘↩), Not now (esc). The key is set as soon as the card shows, and again when it closes any way or a practice round starts another way, so it never returns on that device. Existing users see it once after updating to 0.5.
+- Pictures and tests never show it unless started with `-firstStart`.
+- Reminder button: see Reminders. Debug argument `-noteAction practice|session` acts as if the button / the notice was tapped.
+- Screen test: `testPracticeOffer` (offer on first start, Start practice shows the bar; `-noteAction practice` shows the bar, no offer).

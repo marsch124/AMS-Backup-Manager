@@ -57,6 +57,22 @@ final class BackupManagerUITests: XCTestCase {
         XCTAssertFalse(element(app, "practice-bar").waitForExistence(timeout: 2), "practice-bar still there")
     }
 
+    /// First start offers the practice round; "Not now" closes it. The reminder's Practice button starts a round.
+    func testPracticeOffer() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-sample", "-firstStart"]
+        app.launch()
+        XCTAssertTrue(element(app, "offer-start").waitForExistence(timeout: 5), "no practice offer on first start")
+        element(app, "offer-start").tap()
+        XCTAssertTrue(element(app, "practice-bar").waitForExistence(timeout: 5), "Start practice did not start a round")
+        app.terminate()
+        let fromNote = XCUIApplication()
+        fromNote.launchArguments = ["-sample", "-noteAction", "practice"]
+        fromNote.launch()
+        XCTAssertTrue(element(fromNote, "practice-bar").waitForExistence(timeout: 5), "reminder's Practice did not start a round")
+        XCTAssertFalse(element(fromNote, "offer-start").exists, "offer shown without first start")
+    }
+
     func testCorePath() {
         let app = launch()
         XCTAssertTrue(element(app, "overview-headline").waitForExistence(timeout: 5))
