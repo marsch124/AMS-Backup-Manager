@@ -2,6 +2,9 @@ import SwiftUI
 import BackupCore
 import CryptoKit
 
+/// The monthly session: a pilot's checklist, one step at a time.
+/// Before: the orb counts the steps. Running: the ring fills step by step and one panel shows the step at hand.
+/// Finished: the ring is full and the orb holds a tick.
 struct SessionView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var nav: Nav
@@ -10,6 +13,7 @@ struct SessionView: View {
     @EnvironmentObject var probe: MacProbe
     #endif
     @State private var sheet: SessionSheet?
+    @State private var changing: SessionStep?
 
     enum SessionSheet: String, Identifiable { case restore, photos, tell; var id: String { rawValue } }
 
@@ -25,19 +29,22 @@ struct SessionView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                if let record, record.finishedAt == nil {
-                    running(record)
-                } else if let record, let finished = record.finishedAt {
-                    finishedCard(record, finished)
-                } else {
-                    startCard
+        GeometryReader { geo in
+            let wide = geo.size.width > 640
+            ScrollView {
+                Group {
+                    if let record, record.finishedAt == nil {
+                        running(record, wide: wide, width: geo.size.width)
+                    } else if let record, let finished = record.finishedAt {
+                        finishedPage(record, finished, wide: wide, width: geo.size.width)
+                    } else {
+                        startPage(wide: wide, width: geo.size.width)
+                    }
                 }
+                .pagePadding()
+                .padding(.top, wide ? 18 : 4)
+                .frame(maxWidth: .infinity)
             }
-            .pagePadding()
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
         }
         .sheet(item: $sheet) { which in
             switch which {
@@ -47,100 +54,291 @@ struct SessionView: View {
                 if let i = lib.sessions.lastIndex(where: { $0.month == month }) { lib.sessions[i].annaTold = true } } }
             }
         }
+        .confirmationDialog(changing?.title ?? "", isPresented: Binding(get: { changing != nil }, set: { if !$0 { changing = nil } }), titleVisibility: .visible) {
+            if let step = changing {
+                Button(record?.later.contains(step.id) == true ? "Do it now" : "Not done after all") { unmark(step.id) }
+                Button("Cancel", role: .cancel) { }
+            }
+        }
+        #if DEBUG
+        .onAppear(perform: pictureState)
+        #endif
     }
 
-    private var startCard: some View {
-        Card("This month's session", symbol: "checklist", color: Paint.session) {
-            Text("\(steps.count) small steps, about 20 minutes plus waiting for the disks.")
-                .font(.subheadline)
-            ForEach(steps) { step in
-                HStack(spacing: 8) {
-                    IconTile(step.symbol, color: Paint.session, size: 30)
-                    Text(step.title).font(.subheadline)
+    // MARK: Two layouts: hero above the rest on the iPhone, hero beside the rest on a wide page
+
+    @ViewBuilder private func layout<Hero: View, Rest: View>(wide: Bool, @ViewBuilder hero: () -> Hero, @ViewBuilder rest: () -> Rest) -> some View {
+        if wide {
+            HStack(alignment: .top, spacing: 28) {
+                VStack(spacing: 0) { hero() }.frame(width: 320)
+                VStack(alignment: .leading, spacing: 12) { rest() }.frame(maxWidth: 440)
+            }
+            .frame(maxWidth: .infinity)
+        } else {
+            VStack(spacing: 0) {
+                hero()
+                VStack(alignment: .leading, spacing: 12) { rest() }.padding(.top, 22)
+            }
+            .frame(maxWidth: 560)
+        }
+    }
+
+    private func heroWords(_ title: String, _ sentence: String) -> some View {
+        VStack(spacing: 3) {
+            Text(title).font(.title.weight(.bold)).foregroundStyle(.white).multilineTextAlignment(.center)
+            Text(sentence).font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.9))
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 8)
+        }
+        .padding(.top, 16)
+    }
+
+    // MARK: Before starting
+
+    private func startPage(wide: Bool, width: CGFloat) -> some View {
+        let all = steps
+        return layout(wide: wide) {
+            SessionOrb(marks: all.map { _ in .todo }, size: wide ? 230 : min(width * 0.55, 210)) {
+                VStack(spacing: -4) {
+                    Text("\(all.count)").font(.system(size: (wide ? 230 : min(width * 0.55, 210)) * 0.30, weight: .bold, design: .rounded))
+                    Text(all.count == 1 ? "step" : "steps").font(.headline).opacity(0.6)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(all.count) steps")
+            heroWords("This month's session", "About 20 minutes, plus waiting for the disks.")
             MainButton("Start session", symbol: "play.fill", color: Paint.session) {
                 let r = newRecord(); store.update { $0.sessions.append(r) }
             }
             .accessibilityIdentifier("session-start")
+            .frame(maxWidth: 320)
+            .padding(.top, 18)
+        } rest: {
+            Text("The steps").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                .padding(.leading, 4)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 7), GridItem(.flexible(), spacing: 7)], spacing: 7) {
+                ForEach(Array(all.enumerated()), id: \.element.id) { i, step in
+                    HStack(spacing: 8) {
+                        Text("\(i + 1)").font(.caption2.weight(.bold)).opacity(0.6).frame(width: 12)
+                        Image(systemName: step.symbol).font(.body.weight(.semibold)).frame(width: 24)
+                        Text(step.title).font(.footnote.weight(.semibold))
+                            .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    .glass(radius: 14)
+                    .accessibilityElement(children: .combine)
+                }
+            }
         }
     }
 
-    private func running(_ record: SessionRecord) -> some View {
-        let handled = record.done.count + record.later.count
-        let current = steps.first { !record.done.contains($0.id) && !record.later.contains($0.id) }
-        return Group {
-            Card("Step \(min(handled + 1, steps.count)) of \(steps.count)", symbol: "checklist", color: Paint.session) {
-                ProgressView(value: Double(handled), total: Double(max(steps.count, 1)))
-                    .tint(Paint.session)
-                    .accessibilityIdentifier("session-progress")
-                ForEach(steps) { step in
-                    let done = record.done.contains(step.id)
+    // MARK: Running
+
+    private func running(_ record: SessionRecord, wide: Bool, width: CGFloat) -> some View {
+        let all = steps
+        let handled = all.filter { record.done.contains($0.id) || record.later.contains($0.id) }
+        let current = all.first { !record.done.contains($0.id) && !record.later.contains($0.id) }
+        let after = current.flatMap { c in all.drop { $0.id != c.id }.dropFirst().first { !record.done.contains($0.id) && !record.later.contains($0.id) } }
+        let orb: CGFloat = wide ? 230 : min(width * 0.46, 180)
+        let marks: [StepMark] = all.map { s in
+            record.done.contains(s.id) ? .done : (record.later.contains(s.id) ? .later : (s.id == current?.id ? .now : .todo))
+        }
+        let number = min(handled.count + 1, all.count)
+        return layout(wide: wide) {
+            SessionOrb(marks: marks, size: orb) {
+                if current == nil {
+                    Image(systemName: "checkmark").font(.system(size: orb * 0.26, weight: .bold))
+                } else {
+                    VStack(spacing: -6) {
+                        Text("Step").font(.subheadline.weight(.semibold)).opacity(0.6)
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("\(number)").font(.system(size: orb * 0.30, weight: .bold, design: .rounded))
+                                .contentTransition(.numericText())
+                            Text("of \(all.count)").font(.system(size: orb * 0.11, weight: .semibold, design: .rounded)).opacity(0.55)
+                        }
+                    }
+                    .offset(y: -orb * 0.02)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(current == nil ? "All steps handled" : "Step \(number) of \(all.count)")
+            .accessibilityValue("\(handled.count) of \(all.count) handled")
+            .accessibilityIdentifier("session-progress")
+            if wide {
+                heroWords("Session under way", progressWords(record))
+            } else {
+                Text(progressWords(record)).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.9))
+                    .multilineTextAlignment(.center).padding(.top, 12)
+            }
+        } rest: {
+            if let step = current {
+                stepPanel(step, next: after)
+            } else {
+                finishPanel(record)
+            }
+            if !handled.isEmpty { handledStrip(handled, record) }
+        }
+    }
+
+    private func progressWords(_ record: SessionRecord) -> String {
+        let d = record.done.count, l = record.later.count
+        if d + l == 0 { return "Take your time. One step at a time." }
+        let doneWords = d == 1 ? "1 step done" : "\(d) steps done"
+        return l == 0 ? "\(doneWords). Going well." : "\(doneWords), \(l) put off for later."
+    }
+
+    private func stepPanel(_ step: SessionStep, next: SessionStep?) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                IconTile(step.symbol, color: Paint.session, size: 54)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Now").font(.footnote.weight(.semibold)).partColor(Paint.session)
+                    Text(step.title).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                    Text(step.detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            VStack(spacing: 8) {
+                MainButton(doneWord(step), symbol: doneSymbol(step), color: Paint.session) { act(step) }
+                    .accessibilityIdentifier("session-done")
+                QuietButton("Later", symbol: "clock", color: Paint.session) { mark(step.id, done: false) }
+                    .accessibilityIdentifier("session-later")
+            }
+            if let next {
+                Divider()
+                Label("Then: \(next.title)", systemImage: "arrow.down")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel()
+    }
+
+    private func finishPanel(_ record: SessionRecord) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                IconTile("flag.checkered", color: Paint.session, size: 54)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("All steps handled").font(.title3.weight(.bold))
+                    Text(record.later.isEmpty ? "Finish the session and the app plans the next one."
+                                              : "What you put off stays on Today until the next session.")
+                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            MainButton("Finish session", symbol: "flag.checkered", color: Paint.session) {
+                store.update { lib in
+                    if let i = lib.sessions.lastIndex(where: { $0.month == month }) { lib.sessions[i].finishedAt = store.now }
+                }
+                Reminders.plan(store: store)
+            }
+            .accessibilityIdentifier("session-finish")
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel()
+    }
+
+    /// The steps already handled, small and quiet. A tap lets you change one.
+    private func handledStrip(_ handled: [SessionStep], _ record: SessionRecord) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Handled · tap one to change it").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(handled) { step in
                     let later = record.later.contains(step.id)
-                    let isCurrent = step.id == current?.id
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            IconTile(step.symbol, color: done ? Paint.of(.good) : (later ? Paint.of(.soon) : Paint.session), size: isCurrent ? 44 : 32)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(step.title).font(isCurrent ? .headline : .subheadline)
-                                if isCurrent { Text(step.detail).font(.footnote).foregroundStyle(.secondary) }
-                                if later { Text("Put off: it stays on the Overview").font(.footnote).foregroundStyle(Paint.of(.soon)) }
-                            }
+                    Button { changing = step } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: later ? "clock.fill" : "checkmark.circle.fill")
+                                .foregroundStyle(later ? Paint.of(.soon) : .white)
+                                .brightness(later ? 0.12 : 0)
+                            Text(step.title).lineLimit(1).truncationMode(.tail)
                             Spacer(minLength: 0)
-                            if done { Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Paint.of(.good)).accessibilityLabel("Done") }
                         }
-                        if isCurrent {
-                            HStack(spacing: 6) {
-                                MainButton(doneWord(step), symbol: "checkmark", color: Paint.session) { act(step) }
-                                    .accessibilityIdentifier("session-done")
-                                MainButton("Later", symbol: "clock.arrow.circlepath", color: Paint.settings) { mark(step.id, done: false) }
-                                    .accessibilityIdentifier("session-later")
-                            }
-                        }
+                        .font(.footnote.weight(.medium)).foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glass(radius: 12)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.vertical, 2)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(step.title), \(later ? "put off" : "done")")
+                    .accessibilityIdentifier("session-handled-\(step.id)")
                 }
-            }
-            if current == nil {
-                MainButton("Finish session", symbol: "flag.checkered", color: Paint.of(.good)) {
-                    store.update { lib in
-                        if let i = lib.sessions.lastIndex(where: { $0.month == month }) { lib.sessions[i].finishedAt = store.now }
-                    }
-                    Reminders.plan(store: store)
-                }
-                .accessibilityIdentifier("session-finish")
             }
         }
     }
 
-    private func finishedCard(_ record: SessionRecord, _ finished: Date) -> some View {
+    // MARK: Finished
+
+    private func finishedPage(_ record: SessionRecord, _ finished: Date, wide: Bool, width: CGFloat) -> some View {
         let next = Rules.nextSession(after: store.now, day: store.library.settings.sessionDay, hour: store.library.settings.sessionHour)
-        return Card("Session done", symbol: "flag.checkered", color: Paint.of(.good)) {
-            FactRow(symbol: "checkmark", color: Paint.of(.good), name: "Finished", value: finished.formatted(date: .abbreviated, time: .shortened))
-            FactRow(symbol: "checklist", color: Paint.session, name: "Steps done", value: "\(record.done.count) of \(record.done.count + record.later.count)")
-            if !record.later.isEmpty {
-                FactRow(symbol: "clock.arrow.circlepath", color: Paint.of(.soon), name: "Put off", value: "\(record.later.count)")
-            }
-            FactRow(symbol: "message.fill", color: Paint.partner, name: "\(store.library.settings.partnerName) told", value: record.annaTold ? "Yes" : "No")
-            FactRow(symbol: "calendar", color: Paint.session, name: "Next session", value: next.formatted(date: .abbreviated, time: .shortened))
-            HStack(spacing: 6) {
-                MainButton("Put next in PARAGON", symbol: "tray.and.arrow.down.fill", color: Paint.paragon) {
-                    if let url = Rules.paragonLink(text: Rules.paragonSessionText(next)) { openURL(url) }
-                }
-                .accessibilityIdentifier("session-paragon")
-                MainButton("Do it again", symbol: "arrow.clockwise", color: Paint.session) {
-                    let r = newRecord(); store.update { $0.sessions.append(r) }
+        let orb: CGFloat = wide ? 230 : min(width * 0.52, 200)
+        let marks: [StepMark] = Array(repeating: .done, count: record.done.count) + Array(repeating: .later, count: record.later.count)
+        let titles = (record.steps ?? [])
+        let putOff = record.later.map { id in titles.first { $0.id == id }?.title ?? id }
+        let partner = store.library.settings.partnerName
+        return layout(wide: wide) {
+            SessionOrb(marks: marks.isEmpty ? [.done] : marks, size: orb) {
+                VStack(spacing: 0) {
+                    Image(systemName: "checkmark").font(.system(size: orb * 0.26, weight: .bold))
+                    Text("done").font(.subheadline.weight(.semibold)).opacity(0.6)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Session done")
+            heroWords("Done for this month", "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(next.formatted(date: .omitted, time: .shortened)).")
+            MainButton("Put next in PARAGON", symbol: "tray.and.arrow.down.fill", color: Paint.paragon) {
+                if let url = Rules.paragonLink(text: Rules.paragonSessionText(next)) { openURL(url) }
+            }
+            .accessibilityIdentifier("session-paragon")
+            .frame(maxWidth: 320)
+            .padding(.top, 18)
+        } rest: {
+            Card("This session", symbol: "checklist", color: Paint.session) {
+                FactRow(symbol: "flag.checkered", color: Paint.session, name: "Finished", value: finished.formatted(date: .abbreviated, time: .shortened))
+                FactRow(symbol: "checkmark", color: Paint.session, name: "Steps done", value: "\(record.done.count) of \(record.done.count + record.later.count)")
+                FactRow(symbol: "message.fill", color: Paint.partner, name: "\(partner) told", value: record.annaTold ? "Yes" : "Not yet")
+                if !record.annaTold {
+                    QuietButton("Write the message to \(partner)", symbol: "message.fill", color: Paint.partner) { sheet = .tell }
+                        .accessibilityIdentifier("session-tell")
+                }
+            }
+            if !putOff.isEmpty {
+                Card("Put off for later", symbol: "clock.fill", color: Paint.of(.soon)) {
+                    ForEach(putOff, id: \.self) { t in
+                        Label(t, systemImage: "clock").font(.subheadline)
+                    }
+                    Text("They wait on Today until you do them.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            QuietButton("Do the session again", symbol: "arrow.clockwise", color: .white, onGlass: true) {
+                let r = newRecord(); store.update { $0.sessions.append(r) }
+            }
+            .accessibilityIdentifier("session-again")
         }
     }
+
+    // MARK: Actions
 
     private func doneWord(_ step: SessionStep) -> String {
         switch step.id {
-        case "restore": return "Bring a file back"
+        case "restore": return "Bring one file back"
         case "photos": return "Note the export"
         case "tell": return "Write the message"
         default: return "Done, next step"
+        }
+    }
+
+    private func doneSymbol(_ step: SessionStep) -> String {
+        switch step.id {
+        case "restore": return "arrow.uturn.backward"
+        case "photos": return "square.and.pencil"
+        case "tell": return "message.fill"
+        default: return "checkmark"
         }
     }
 
@@ -185,7 +383,109 @@ struct SessionView: View {
             if done { lib.sessions[i].done.append(id) } else { lib.sessions[i].later.append(id) }
         }
     }
+
+    /// Takes a handled step back, so it is the step at hand again.
+    private func unmark(_ id: String) {
+        store.update { lib in
+            guard let i = lib.sessions.lastIndex(where: { $0.month == month }) else { return }
+            lib.sessions[i].done.removeAll { $0 == id }
+            lib.sessions[i].later.removeAll { $0 == id }
+        }
+    }
+
+    #if DEBUG
+    /// Pictures only, with the invented sample: "-session-running" or "-session-finished".
+    private func pictureState() {
+        let args = ProcessInfo.processInfo.arguments
+        guard store.isSample, record == nil else { return }
+        let all = Rules.sessionSteps(store.library, now: store.now)
+        guard all.count >= 3 else { return }
+        if args.contains("-session-running") {
+            let r = SessionRecord(month: month, startedAt: store.now, done: [all[0].id, all[2].id], later: [all[1].id], steps: all)
+            store.update { $0.sessions.append(r) }
+        } else if args.contains("-session-finished") {
+            let r = SessionRecord(month: month, startedAt: store.now, finishedAt: store.now,
+                                  done: all.dropFirst().map(\.id), later: [all[0].id], annaTold: false, steps: all)
+            store.update { $0.sessions.append(r) }
+        }
+    }
+    #endif
 }
+
+/// The session's instrument: a white orb inside a ring with one segment per step.
+/// Done = solid white, put off = dotted amber, the step at hand = half lit, still to do = faint.
+struct SessionOrb<Content: View>: View {
+
+    var marks: [StepMark]
+    var size: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let n = max(marks.count, 1)
+        let gap = n == 1 ? 0.0 : min(0.012, 0.25 / Double(n))
+        let width = size * 0.063
+        ZStack {
+            Circle().fill(.white.opacity(0.10)).frame(width: size * 1.13, height: size * 1.13)
+            ForEach(Array(marks.enumerated()), id: \.offset) { i, m in
+                let from = Double(i) / Double(n) + gap, to = Double(i + 1) / Double(n) - gap
+                let arc = Circle().trim(from: from, to: to)
+                Group {
+                    switch m {
+                    case .done:
+                        arc.stroke(.white, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    case .now:
+                        arc.stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    case .todo:
+                        arc.stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    case .later:
+                        ZStack {
+                            arc.stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: width, lineCap: .round))
+                            arc.stroke(Paint.of(.soon), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [0.1, width * 1.6]))
+                        }
+                    }
+                }
+                .rotationEffect(.degrees(-90))
+                .frame(width: size, height: size)
+            }
+            Circle().fill(RadialGradient(colors: [.white, Color(red: 0.90, green: 0.90, blue: 1.0)], center: UnitPoint(x: 0.35, y: 0.28), startRadius: 4, endRadius: size * 0.6))
+                .frame(width: size * 0.75, height: size * 0.75)
+                .shadow(color: .black.opacity(0.28), radius: 18, y: 12)
+            content.foregroundStyle(Color(red: 0.22, green: 0.18, blue: 0.50))
+        }
+        .frame(width: size * 1.13, height: size * 1.13)
+    }
+}
+
+/// The quiet second button: same shape as the main one, lower and without colour fill.
+struct QuietButton: View {
+    var title: String
+    var symbol: String
+    var color: Color
+    var onGlass = false
+    var action: () -> Void
+    init(_ title: String, symbol: String, color: Color, onGlass: Bool = false, action: @escaping () -> Void) {
+        self.title = title; self.symbol = symbol; self.color = color; self.onGlass = onGlass; self.action = action
+    }
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if onGlass {
+                    Label(title, systemImage: symbol).foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity)
+                        .glass(radius: 22)
+                } else {
+                    Label(title, systemImage: symbol).partColor(color)
+                        .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity)
+                        .background(Color.primary.opacity(0.07), in: Capsule())
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 
 /// The restore test: one file brought back and compared. The file's name is never kept.
 struct RestoreSheet: View {
@@ -202,7 +502,7 @@ struct RestoreSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 12) {
                     Card("Which copy did the file come from?", symbol: "externaldrive.fill", color: Paint.disks) {
                         Picker("Copy", selection: $copyID) {
                             Text("Choose").tag(UUID?.none)
@@ -240,7 +540,9 @@ struct RestoreSheet: View {
                     }
                 }
                 .pagePadding()
+                .frame(maxWidth: 560).frame(maxWidth: .infinity)
             }
+            .sheetBackdrop()
             .navigationTitle("Bring one file back")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
@@ -360,7 +662,7 @@ struct TellSheet: View {
         let address = store.library.settings.partnerAddress.trimmingCharacters(in: .whitespaces)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 12) {
                     Card("Message to \(partner)", symbol: "message.fill", color: Paint.partner) {
                         Text(text).font(.body).textSelection(.enabled)
                             .accessibilityIdentifier("tell-text")
@@ -371,18 +673,23 @@ struct TellSheet: View {
                     }
                     ShareLink(item: text) {
                         Label("Send another way", systemImage: "square.and.arrow.up")
-                            .font(.body.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity)
-                            .background(Paint.settings, in: RoundedRectangle(cornerRadius: 10))
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity)
+                            .glass(radius: 22)
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     if address.isEmpty {
                         Text("Add \(partner)'s number in Settings and one tap opens the ready message.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(.white.opacity(0.85))
+                            .frame(maxWidth: .infinity)
+                            .multilineTextAlignment(.center)
                     }
                 }
                 .pagePadding()
+                .frame(maxWidth: 560).frame(maxWidth: .infinity)
             }
+            .sheetBackdrop()
             .navigationTitle("Tell \(partner)")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
@@ -402,3 +709,18 @@ struct TellSheet: View {
         return URL(string: "sms:\(a)&body=\(b)")
     }
 }
+
+private extension View {
+    /// A sheet sits on the same colour backdrop as the pages, with a clear bar on top.
+    func sheetBackdrop() -> some View {
+        self.backdrop()
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            #endif
+    }
+}
+
+/// How a step stands in the session ring.
+enum StepMark { case done, later, now, todo }
