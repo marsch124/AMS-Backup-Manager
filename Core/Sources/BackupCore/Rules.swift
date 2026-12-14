@@ -97,6 +97,11 @@ public enum Rules {
         guard copy.setUp else {
             return CopyStatus(health: .unknown, text: "Not set up", action: setUpAction(copy))
         }
+        // A newer run that reported a problem is never quiet: at best amber, with what to do.
+        if let failed = copy.lastFailure, failed > (copy.lastBackup ?? .distantPast) {
+            let age = copy.lastBackup.map { Limits.for(copy.kind).health(days: days(from: $0, to: now)) } ?? .soon
+            return CopyStatus(health: max(age, .soon), text: "Last run failed", action: failureAction(copy))
+        }
         guard let date = copy.lastBackup else {
             return CopyStatus(health: .unknown, text: "No date yet", action: "Run a backup to \(copy.name), or tell the app when the last one was.")
         }
@@ -112,6 +117,11 @@ public enum Rules {
             }
         }
         return CopyStatus(health: health, text: ageText(date, now: now), action: action)
+    }
+
+    public static func failureAction(_ copy: BackupCopy) -> String {
+        copy.tool == .carbonCopyCloner ? "The last clone run reported a problem. Open Carbon Copy Cloner."
+                                       : "The last backup run reported a problem. Open \(copy.tool.word) and look."
     }
 
     private static func setUpAction(_ copy: BackupCopy) -> String {
@@ -288,6 +298,22 @@ public enum Rules {
         return items
     }
 
+    /// The mirror box on Today: only when it is connected and its last reading says "needs you" or "watch".
+    /// Quiet when all is fine or nothing can be told (the stale-Mac item covers a Mac that stopped reading).
+    public static func boxWaiting(_ library: Library, now: Date) -> CareItem? {
+        guard library.box?.config.isComplete == true else { return nil }
+        let head = BoxRules.headline(library.boxHealth, now: now)
+        let reason = head.reasons.first ?? ""
+        switch head.state {
+        case .needsYou:
+            return CareItem(id: "box", title: "The mirror box needs you", detail: reason + " Open the Mirror box page.", symbol: "externaldrive.fill.badge.exclamationmark")
+        case .watch:
+            return CareItem(id: "box", title: "Keep an eye on the mirror box", detail: reason, symbol: "externaldrive.fill.badge.questionmark")
+        case .fine, .cantTell:
+            return nil
+        }
+    }
+
     // MARK: Words for other people and apps
 
     /// The message after a session. Never a bare "all safe": it names what was not checked.
@@ -351,6 +377,9 @@ public enum Rules {
         if b.settings.updatedAt > a.settings.updatedAt { out.settings = b.settings }
         if b.rescue.updatedAt > a.rescue.updatedAt { out.rescue = b.rescue }
         if let rb = b.macReport, rb.reportedAt > (a.macReport?.reportedAt ?? .distantPast) { out.macReport = rb }
+        // The mirror box: the newest reading wins, and the newest settings win.
+        if let hb = b.boxHealth, hb.readAt > (a.boxHealth?.readAt ?? .distantPast) { out.boxHealth = hb }
+        if let sb = b.box, sb.updatedAt > (a.box?.updatedAt ?? .distantPast) { out.box = sb }
         return out
     }
 }

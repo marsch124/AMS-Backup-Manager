@@ -66,16 +66,19 @@ public struct BackupCopy: Codable, Identifiable, Equatable, Sendable {
     public var lastSeen: Date?
     public var freeBytes: Int64?
     public var boughtYear: Int?
+    /// When the Mac last saw a run for this copy report a problem (Carbon Copy Cloner's note). Nil: none known.
+    /// Only counts while it is newer than `lastBackup`.
+    public var lastFailure: Date?
     public var updatedAt: Date
 
     public init(id: UUID = UUID(), name: String, kind: CopyKind, tool: Tool, place: Place, setUp: Bool = true,
                 volumeUUID: String? = nil, volumeName: String? = nil, tmDestinationID: String? = nil, cccTaskName: String? = nil,
                 lastBackup: Date? = nil, evidence: Evidence = .none, lastSeen: Date? = nil, freeBytes: Int64? = nil,
-                boughtYear: Int? = nil, updatedAt: Date = Date()) {
+                boughtYear: Int? = nil, lastFailure: Date? = nil, updatedAt: Date = Date()) {
         self.id = id; self.name = name; self.kind = kind; self.tool = tool; self.place = place; self.setUp = setUp
         self.volumeUUID = volumeUUID; self.volumeName = volumeName; self.tmDestinationID = tmDestinationID
         self.cccTaskName = cccTaskName; self.lastBackup = lastBackup; self.evidence = evidence; self.lastSeen = lastSeen
-        self.freeBytes = freeBytes; self.boughtYear = boughtYear; self.updatedAt = updatedAt
+        self.freeBytes = freeBytes; self.boughtYear = boughtYear; self.lastFailure = lastFailure; self.updatedAt = updatedAt
     }
 }
 
@@ -191,18 +194,23 @@ public struct Library: Codable, Equatable, Sendable {
     public var macReport: MacReport?
     /// Ids removed on purpose, so a late device does not bring them back.
     public var removed: [UUID]
+    /// The mirror box's last reading, made by the Mac. iPhone and iPad only show it.
+    public var boxHealth: BoxHealth?
+    /// Where the mirror box is and which account reads it. Never the password.
+    public var box: BoxSettings?
 
     public static let currentFormat = 1
 
     public init(copies: [BackupCopy] = [], photoExports: [PhotoExport] = [], restoreTests: [RestoreTest] = [],
                 sessions: [SessionRecord] = [], rescue: Rescue = Rescue(), settings: AppSettings = AppSettings(),
-                macReport: MacReport? = nil, removed: [UUID] = []) {
+                macReport: MacReport? = nil, removed: [UUID] = [], boxHealth: BoxHealth? = nil, box: BoxSettings? = nil) {
         self.formatVersion = Self.currentFormat
         self.copies = copies; self.photoExports = photoExports; self.restoreTests = restoreTests
         self.sessions = sessions; self.rescue = rescue; self.settings = settings; self.macReport = macReport; self.removed = removed
+        self.boxHealth = boxHealth; self.box = box
     }
 
-    private enum Keys: String, CodingKey { case formatVersion, copies, photoExports, restoreTests, sessions, rescue, settings, macReport, removed }
+    private enum Keys: String, CodingKey { case formatVersion, copies, photoExports, restoreTests, sessions, rescue, settings, macReport, removed, boxHealth, box }
 
     /// Tolerant: a missing part reads as empty, so an older file still opens.
     public init(from decoder: Decoder) throws {
@@ -216,6 +224,9 @@ public struct Library: Codable, Equatable, Sendable {
         settings = try c.decodeIfPresent(AppSettings.self, forKey: .settings) ?? AppSettings()
         macReport = try c.decodeIfPresent(MacReport.self, forKey: .macReport)
         removed = try c.decodeIfPresent([UUID].self, forKey: .removed) ?? []
+        // The box parts are extras: a part this build cannot read is dropped, never the whole file.
+        boxHealth = (try? c.decodeIfPresent(BoxHealth.self, forKey: .boxHealth)) ?? nil
+        box = (try? c.decodeIfPresent(BoxSettings.self, forKey: .box)) ?? nil
     }
 
     /// The plan agreed on 14 Dec 2026: five copies, none proven yet.
