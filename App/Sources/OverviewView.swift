@@ -253,6 +253,9 @@ struct TodayStory {
         for item in Rules.careItems(lib, now: now) {
             out.append(Waiting(id: item.id, title: item.title, detail: item.detail, symbol: item.symbol, color: Paint.care, opens: item.id == "access" ? .disks : nil))
         }
+        if let box = Rules.boxWaiting(lib, now: now) {
+            out.append(Waiting(id: box.id, title: box.title, detail: box.detail, symbol: box.symbol, color: Paint.box, opens: .box))
+        }
         return out
     }
 }

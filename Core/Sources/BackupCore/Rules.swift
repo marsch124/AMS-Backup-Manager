@@ -277,7 +277,7 @@ public enum Rules {
         var items: [CareItem] = []
         if let report = library.macReport {
             if !report.canReadTimeMachine {
-                items.append(CareItem(id: "access", title: "The Mac cannot read Time Machine", detail: "Switch on Full Disk Access for AMS Backup Manager. Until then no Time Machine date is proof.", symbol: "lock.fill"))
+                items.append(CareItem(id: "access", title: "The Mac needs one switch, once", detail: "Open Copies on the Mac and flip the switch. Then the app checks Time Machine's dates itself.", symbol: "lock.fill"))
             }
             if let update = report.updateWaiting {
                 items.append(CareItem(id: "update", title: "An Apple update is waiting", detail: "\(update) is out. Updates close security holes: install it this week.", symbol: "arrow.down.circle.fill"))
