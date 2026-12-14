@@ -39,15 +39,15 @@ struct OverviewView: View {
                 Group {
                     if wide {
                         HStack(alignment: .top, spacing: 28) {
-                            VStack(spacing: 0) { hero(orb: min(geo.size.width * 0.36, geo.size.height * 0.46, 300)) }.frame(width: min(geo.size.width * 0.46, 400))
+                            VStack(spacing: 0) { hero() }.frame(width: min(geo.size.width * 0.46, 400))
                             VStack(spacing: 14) { tiles(columns: geo.size.width > 900 ? 3 : 2, big: true); waiting; footer }.frame(maxWidth: 520)
                         }
                         .padding(.top, 26)
                     } else {
                         VStack(spacing: 0) {
-                            hero(orb: min(geo.size.width * 0.72, geo.size.height * 0.40, 290))
-                            Spacer().frame(height: 26)
-                            tiles(columns: min(max(store.library.copies.count, 1), 5), big: false)
+                            hero()
+                            Spacer().frame(height: 16)
+                            tiles(columns: 2, big: false)
                             Spacer().frame(height: 14)
                             waiting
                             footer.padding(.top, 12)
@@ -64,7 +64,7 @@ struct OverviewView: View {
 
     // MARK: The instrument
 
-    @ViewBuilder private func hero(orb: CGFloat) -> some View {
+    @ViewBuilder private func hero() -> some View {
         let lib = store.library
         let story = TodayStory.make(lib, now: store.now, blind: blind)
         let month = Rules.monthKey(store.now)
@@ -78,38 +78,42 @@ struct OverviewView: View {
                 .background(Paint.of(.late), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .padding(.bottom, 10)
         }
+        // 0.6.1: words instead of a ring — one verdict, how many copies are fresh, and the one thing to do.
+        let verdict = Rules.verdict(fresh: story.fresh, total: story.total, anyLate: lib.copies.contains { health($0) == .late })
+        let ready = story.total > 0 && lib.copies.contains { $0.setUp && $0.lastBackup != nil }
         Button {
             if let id = story.focus, let c = lib.copies.first(where: { $0.id == id }) { showing = c }
         } label: {
-            ZStack {
-                Circle().fill(.white.opacity(0.10)).frame(width: orb * 1.13, height: orb * 1.13)
-                CopiesRing(segments: lib.copies.map { .init(color: Paint.of($0), health: health($0)) }, size: orb, width: orb * 0.063)
-                Circle().fill(RadialGradient(colors: [.white, Color(red: 0.90, green: 0.90, blue: 1.0)], center: UnitPoint(x: 0.35, y: 0.28), startRadius: 4, endRadius: orb * 0.6))
-                    .frame(width: orb * 0.75, height: orb * 0.75)
-                    .shadow(color: .black.opacity(0.28), radius: 18, y: 12)
-                VStack(spacing: -6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(story.fresh)").font(.system(size: orb * 0.30, weight: .bold, design: .rounded))
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: ready ? (verdict.health == .good ? "checkmark.shield.fill" : "exclamationmark.shield.fill") : "shield.lefthalf.filled")
+                    .font(.system(size: 30, weight: .semibold))
+                    .symbolRenderingMode(.palette).foregroundStyle(.white, ready ? Paint.of(verdict.health) : Paint.overview)
+                    .frame(width: 54, height: 54)
+                    .background(Circle().fill(.white.opacity(0.95)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ready ? verdict.word : story.title).font(.title.weight(.bold))
+                        .accessibilityIdentifier("overview-title")
+                    if ready {
+                        Text("\(story.fresh) of \(story.total) copies fresh").font(.headline).opacity(0.9)
                             .contentTransition(.numericText())
-                        Text("of \(story.total)").font(.system(size: orb * 0.10, weight: .semibold, design: .rounded)).opacity(0.55)
                     }
-                    Text("copies fresh").font(.subheadline.weight(.semibold)).opacity(0.6)
+                    Text(story.sentence).font(.callout.weight(.medium)).opacity(0.9)
+                        .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                        .padding(.top, 2)
                 }
-                .foregroundStyle(Color(red: 0.22, green: 0.18, blue: 0.50))
+                Spacer(minLength: 0)
+                if story.focus != nil { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.6).padding(.top, 8) }
             }
+            .foregroundStyle(.white)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(ready ? Paint.of(verdict.health).opacity(0.55) : .white.opacity(0.14), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(story.fresh) of \(story.total) copies fresh")
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("overview-headline")
         .padding(.top, 6)
-
-        Text(story.title).font(.title.weight(.bold)).foregroundStyle(.white)
-            .multilineTextAlignment(.center).padding(.top, 18)
-            .accessibilityIdentifier("overview-title")
-        Text(story.sentence).font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.9))
-            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 3).padding(.horizontal, 8)
 
         let skipped = done || running ? nil : Rules.skip(lib, month: month)
         let afterSkip = Rules.monthKey(next) == month ? Rules.nextSession(after: next, day: lib.settings.sessionDay, hour: lib.settings.sessionHour) : next
@@ -142,11 +146,11 @@ struct OverviewView: View {
 
     private func tiles(columns: Int, big: Bool) -> some View {
         let copies = store.library.copies
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: max(columns, 1)), spacing: 7) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7, alignment: .top), count: max(columns, 1)), spacing: 7) {
             ForEach(Array(copies.enumerated()), id: \.element.id) { i, copy in
                 Button { showing = copy } label: {
                     tile(copy, big: big)
-                        .overlay(alignment: .topLeading) { if i < 9 { KeyHint("\(i + 1)").padding(7) } }
+                        .overlay(alignment: .bottomTrailing) { if i < 9 { KeyHint("\(i + 1)").padding(7) } }
                 }
                     .buttonStyle(.plain)
                     .key(i < 9 ? .plain(Character("\(i + 1)")) : nil)
@@ -155,26 +159,27 @@ struct OverviewView: View {
         }
     }
 
+    /// 0.6.1: a small card per copy — its sign and age on top, its name below; a late copy gets a red edge and says what to do.
     private func tile(_ copy: BackupCopy, big: Bool) -> some View {
         let h = health(copy)
-        let disc: CGFloat = big ? 58 : 46
-        return VStack(spacing: 5) {
-            ZStack {
-                Circle().fill(.white.opacity(0.95)).frame(width: disc, height: disc)
-                Image(systemName: Paint.symbol(copy)).font(.system(size: disc * 0.42, weight: .semibold)).foregroundStyle(Paint.of(copy))
-                Image(systemName: h.symbol).font(.system(size: disc * 0.36, weight: .bold))
-                    .symbolRenderingMode(.palette).foregroundStyle(.white, Paint.of(h))
-                    .background(Circle().fill(.white).padding(1))
-                    .offset(x: disc * 0.37, y: -disc * 0.37)
+        let action = h == .good || blind(copy) ? nil : Rules.status(of: copy, now: store.now).action
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: Paint.symbol(copy)).font(.system(size: 17, weight: .semibold)).foregroundStyle(Paint.of(copy))
+                    .frame(width: 30, height: 30).background(Circle().fill(.white.opacity(0.95)))
+                Spacer(minLength: 2)
+                Label(blind(copy) ? "Can't check" : AgeWords.line(copy, now: store.now), systemImage: h.symbol)
+                    .font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Capsule().fill(h == .good ? .white.opacity(0.18) : Paint.of(h)))
             }
-            Text(copy.name).font(big ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
-                .lineLimit(2, reservesSpace: !big).multilineTextAlignment(.center).minimumScaleFactor(0.8)
-            Text(blind(copy) ? "Can't check" : AgeWords.line(copy, now: store.now)).font(big ? .footnote.weight(.medium) : .caption2.weight(.medium)).opacity(0.85)
-                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(copy.name).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+            if let action { Text(action).font(.caption).opacity(0.9).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
         }
         .foregroundStyle(.white)
-        .padding(.vertical, big ? 14 : 9).padding(.horizontal, 3).frame(maxWidth: .infinity, minHeight: big ? 0 : 108, alignment: .top)
+        .padding(10).frame(maxWidth: .infinity, alignment: .topLeading)
         .glass(lit: h != .good)
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(h == .late ? Paint.of(.late) : .clear, lineWidth: 2))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(copy.name), \(AgeWords.line(copy, now: store.now)), \(h.word)")

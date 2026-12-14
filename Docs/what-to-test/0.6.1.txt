@@ -1,4 +1,6 @@
 iPhone and iPad:
+- Today: no ring. The card on top says Safe, Nearly safe or Needs you; each copy tile shows its age.
+- Session: no ring. The card says the month, the steps, why, and has a step bar that fills as you go.
 - In a session, tap Back a step or swipe right: the step before comes back.
 - Put a step off with Later, then reach the end: it says how many were done and lists the put-off ones.
 - Open the message to Anna: change the words, then send.

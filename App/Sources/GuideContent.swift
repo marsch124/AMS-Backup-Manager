@@ -22,6 +22,7 @@ struct GuideSign: Identifiable {
         case mainButton
         case keyHint, practiceBar, practiceTick
         case monthDone, monthSkipped, monthOpen, monthMissed, readAloud, howToNumber, ifStuck, menuBarMark
+        case barDone, barNow, barTodo, barLater
     }
     let kind: Kind
     let name: String
@@ -51,11 +52,10 @@ struct WhatsNewEntry: Identifiable {
 enum Guide {
     static let parts: [GuidePart] = [
         GuidePart(id: "overview", title: "Today", symbol: "gauge.with.needle.fill", colorName: "overview", picture: "guide-overview", lines: [
-            "The big ring says how many of your copies are fresh, for example 4 of 5.",
-            "The ring has one piece per copy: coloured when fresh, dotted when not.",
-            "One sentence below says the one thing to do now.",
+            "The card on top says it in one word: Safe (green), Nearly safe (amber) or Needs you (red).",
+            "Under the word: how many copies are fresh, for example 4 of 5, and the one thing to do now.",
             "The coral button starts this month's session.",
-            "The tiles are your copies; a brighter tile needs you.",
+            "Each tile is one copy with its age on the right, for example 2 hours; a late copy has a red edge and says what to do.",
             "Care lines below say what else needs a look: a quiet Time Machine, a filling disk, the Mac's own disk, photos running out of room.",
             "A line that says Skipped: Away means this month was left out on purpose.",
             "Tap a care line to go to the page where you fix it.",
@@ -67,6 +67,8 @@ enum Guide {
             "The facts below say where the copy is and who says so.",
         ]),
         GuidePart(id: "session", title: "Session", symbol: "checklist", colorName: "session", picture: "guide-session", lines: [
+            "The card on top names the month, counts the steps and says why: so a fire, a theft or a broken disk can't take every copy.",
+            "Its step bar has one piece per step: white = done, outlined = now, faint = still to do, dashed = put off.",
             "Once a month the session shows one step at a time.",
             "Each step says what to plug in or look at.",
             "Under each step, How to do it lists every move in numbered lines; the wrench line says what to do if it does not work.",
@@ -162,18 +164,18 @@ enum Guide {
     ]
 
     static let signGroups: [GuideSignGroup] = [
-        GuideSignGroup(title: "On the ring", symbol: "circle.dashed", colorName: "overview", signs: [
-            GuideSign(kind: .segmentFresh, name: "A piece in the copy's colour", meaning: "That copy is fresh."),
-            GuideSign(kind: .segmentSoon, name: "Dotted amber", meaning: "That copy is due soon."),
-            GuideSign(kind: .segmentLate, name: "Dotted red", meaning: "That copy is late."),
-            GuideSign(kind: .segmentUnknown, name: "Dotted grey", meaning: "Not known, or not set up yet."),
+        GuideSignGroup(title: "On Today's card", symbol: "checkmark.shield.fill", colorName: "overview", signs: [
+            GuideSign(kind: .segmentFresh, name: "Green card, Safe", meaning: "Every copy is fresh."),
+            GuideSign(kind: .segmentSoon, name: "Amber card, Nearly safe", meaning: "A copy is due soon or can't be checked."),
+            GuideSign(kind: .segmentLate, name: "Red card, Needs you", meaning: "A copy is late: do something now."),
+            GuideSign(kind: .segmentUnknown, name: "Plain card", meaning: "Not set up yet."),
         ]),
         GuideSignGroup(title: "On a copy's tile", symbol: "square.grid.3x1.below.line.grid.1x2.fill", colorName: "disks", signs: [
-            GuideSign(kind: .badgeFresh, name: "Green tick", meaning: "Fresh: the last backup is recent enough."),
-            GuideSign(kind: .badgeSoon, name: "Amber clock", meaning: "Soon: plan to refresh it."),
-            GuideSign(kind: .badgeLate, name: "Red cross", meaning: "Late: do something now."),
-            GuideSign(kind: .badgeUnknown, name: "Grey question mark", meaning: "Not known: no date yet, or not set up."),
-            GuideSign(kind: .brightTile, name: "A brighter tile", meaning: "This copy needs you."),
+            GuideSign(kind: .badgeFresh, name: "Age with a tick", meaning: "Fresh: the last backup is recent enough."),
+            GuideSign(kind: .badgeSoon, name: "Age on amber, clock", meaning: "Soon: plan to refresh it."),
+            GuideSign(kind: .badgeLate, name: "Age on red, cross", meaning: "Late: do something now."),
+            GuideSign(kind: .badgeUnknown, name: "Grey, question mark", meaning: "Not known: no date yet, or not set up."),
+            GuideSign(kind: .brightTile, name: "A brighter tile, red edge", meaning: "This copy needs you; it says what to do."),
         ]),
         GuideSignGroup(title: "On a copy's dial", symbol: "gauge.with.dots.needle.67percent", colorName: "disks", signs: [
             GuideSign(kind: .notch, name: "The dark notch", meaning: "The oldest this backup may get."),
@@ -192,6 +194,10 @@ enum Guide {
             GuideSign(kind: .keyHint, name: "A small grey key, like ⌘N", meaning: "Press it instead of clicking (Mac)."),
         ]),
         GuideSignGroup(title: "Session", symbol: "checklist", colorName: "session", signs: [
+            GuideSign(kind: .barDone, name: "A white piece of the step bar", meaning: "That step is done."),
+            GuideSign(kind: .barNow, name: "A half-lit outlined piece", meaning: "The step at hand."),
+            GuideSign(kind: .barTodo, name: "A faint piece", meaning: "Still to do."),
+            GuideSign(kind: .barLater, name: "A dashed piece", meaning: "Put off for later."),
             GuideSign(kind: .monthDone, name: "A tick in the year strip", meaning: "That month's session is done."),
             GuideSign(kind: .monthSkipped, name: "A skip sign", meaning: "That month was skipped; tap it for the reason."),
             GuideSign(kind: .monthOpen, name: "A dashed ring", meaning: "This month's session is still open."),
@@ -210,13 +216,18 @@ enum Guide {
     static let whatsNew: [WhatsNewEntry] = [
         WhatsNewEntry(
             version: "0.6.1", date: "14 Dec 2026",
-            summary: "Your notes from the iPad practice round: go back a step, change the message, and a clear end page.",
+            summary: "No more rings: Today says in one word whether your copies are safe, and the session says why it is done. Plus your notes from the iPad practice round.",
             new: [
+                "Today: the ring is gone. A card on top says Safe (green), Nearly safe (amber) or Needs you (red), then for example 4 of 5 copies fresh and the one thing to do. A tap opens the copy that needs you.",
+                "Today: each copy is a small tile with its sign and its age on the right, for example 2 hours or 71 days. A late copy gets a red edge and says what to do, for example Bring Swap disk B home from work and plug it in.",
+                "Session: the ring is gone. A card names the month (for example December session), counts the steps (8 steps, then Step 3 of 8) and says why the session is done: so a fire, a theft or a broken disk can't take every copy.",
+                "Session: a step bar with one piece per step: white = done, outlined = the step at hand, faint = still to do, dashed = put off. The finished page shows the full bar with for example 5 of 5 done and the next date.",
                 "Session: Back a step (or swipe right, ⌘[ on the Mac) brings the step before back, so you can do it again.",
                 "Session: the message to your partner can be changed before you send it; Back to the app's words undoes your changes.",
                 "Photos: a photo export can have a note of your own, shown under it in the list.",
             ],
             changed: [
+                "Signs in this app: On the ring is now On Today's card (green, amber, red, plain); the copy tiles' signs are drawn as age labels; Session has four new step-bar signs.",
                 "Session: the end page now says how many steps were done, for example 3 of 5 done, 2 put off, and lists the ones put off, each with Do it now. It used to say All steps handled, also when steps were only put off.",
                 "Practice: the message to your partner now says it was only a practice round, with your own partner's name and number; it no longer shows the invented copies.",
                 "PARAGON: the next session goes in with PARAGON's own date mark, for example >2026-12-27T17:00 (was a calendar sign and the date).",

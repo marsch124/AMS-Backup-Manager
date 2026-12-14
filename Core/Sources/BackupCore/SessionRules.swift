@@ -208,3 +208,29 @@ extension Rules {
         return items.dropLast().joined(separator: ", ") + " and " + items.last!
     }
 }
+
+// MARK: 0.6.1 – words instead of rings
+
+/// Today's verdict in one word: Safe, Nearly safe or Needs you.
+public struct Verdict: Equatable, Sendable {
+    public var word: String
+    public var health: Health
+}
+
+extension Rules {
+    /// All fresh = Safe (green). Any copy late = Needs you (red). Otherwise Nearly safe (amber).
+    /// Copies the app cannot check count as not fresh, so "Safe" is never said without proof.
+    public static func verdict(fresh: Int, total: Int, anyLate: Bool) -> Verdict {
+        if total > 0 && fresh == total { return Verdict(word: "Safe", health: .good) }
+        if anyLate || fresh == 0 { return Verdict(word: "Needs you", health: .late) }
+        return Verdict(word: "Nearly safe", health: .soon)
+    }
+
+    /// Why the monthly session exists, in one line, from its own steps.
+    public static func sessionWhy(_ steps: [SessionStep]) -> String {
+        if steps.contains(where: { $0.id == "swap" }) {
+            return "So a fire, a theft or a broken disk can't take every copy."
+        }
+        return "So a broken disk or a mistake can't take your files."
+    }
+}

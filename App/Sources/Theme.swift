@@ -335,38 +335,3 @@ struct AgeDial: View {
     }
 }
 
-/// The ring round the headline: one segment per copy, in the copy's own colour when it is fresh,
-/// dotted in the health colour when it is not.
-struct CopiesRing: View {
-    struct Segment { var color: Color; var health: Health }
-    var segments: [Segment]
-    var size: CGFloat
-    var width: CGFloat
-    var body: some View {
-        let n = max(segments.count, 1)
-        let gap = n == 1 ? 0.0 : 0.012
-        ZStack {
-            if segments.isEmpty { Circle().stroke(.white.opacity(0.22), lineWidth: width) }
-            ForEach(Array(segments.enumerated()), id: \.offset) { i, s in
-                let from = Double(i) / Double(n) + gap, to = Double(i + 1) / Double(n) - gap
-                if s.health == .good {
-                    // A pale rim, so a segment never sinks into a backdrop of its own colour.
-                    Circle().trim(from: from, to: to).stroke(.white.opacity(0.45), style: StrokeStyle(lineWidth: width + 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Circle().trim(from: from, to: to)
-                        .stroke(LinearGradient(colors: [s.color, s.color.opacity(0.8)], startPoint: .top, endPoint: .bottom),
-                                style: StrokeStyle(lineWidth: width, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                } else {
-                    Circle().trim(from: from, to: to).stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Circle().trim(from: from, to: to)
-                        .stroke(Paint.of(s.health), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [2, width * 1.5]))
-                        .rotationEffect(.degrees(-90))
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-}

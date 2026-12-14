@@ -31,3 +31,19 @@ final class SixOneTests: XCTestCase {
         XCTAssertNil(old.note)
     }
 }
+
+/// 0.6.1: words instead of rings.
+final class VerdictTests: XCTestCase {
+    func testVerdict() {
+        XCTAssertEqual(Rules.verdict(fresh: 5, total: 5, anyLate: false).word, "Safe")
+        XCTAssertEqual(Rules.verdict(fresh: 4, total: 5, anyLate: false).word, "Nearly safe")
+        XCTAssertEqual(Rules.verdict(fresh: 4, total: 5, anyLate: true).health, .late)
+        XCTAssertEqual(Rules.verdict(fresh: 0, total: 5, anyLate: false).word, "Needs you")
+    }
+
+    func testSessionWhy() {
+        let swap = SessionStep(id: "swap", title: "", detail: "", symbol: "x", copyID: nil)
+        XCTAssertTrue(Rules.sessionWhy([swap]).contains("fire"))
+        XCTAssertFalse(Rules.sessionWhy([]).contains("fire"))
+    }
+}

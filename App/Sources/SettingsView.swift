@@ -496,6 +496,7 @@ struct SignSwatch: View {
             HStack(spacing: 4) {
                 RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.clear).frame(width: 16, height: 30).glass(radius: 5)
                 RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.clear).frame(width: 16, height: 30).glass(radius: 5, lit: true)
+                    .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Paint.of(.late), lineWidth: 2))
             }
         case .notch:
             AgeDial(days: 20, limit: 35, health: .good, big: "", unit: "", size: 46)
@@ -528,6 +529,10 @@ struct SignSwatch: View {
             Text("1").font(.footnote.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(Paint.session, in: Circle())
         case .ifStuck: mark("wrench.adjustable.fill")
         case .menuBarMark: badge(.good)
+        case .barDone: bar(.done)
+        case .barNow: bar(.now)
+        case .barTodo: bar(.todo)
+        case .barLater: bar(.later)
         }
     }
 
@@ -535,38 +540,33 @@ struct SignSwatch: View {
         Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
     }
 
-    /// A piece of the ring, drawn like CopiesRing draws it.
+    /// Today's card in its verdict colour, drawn like the Today page draws it (0.6.1).
     private func segment(_ health: Health) -> some View {
-        let w: CGFloat = 6
-        let color = Paint.of(CopyKind.swapDisk)
-        return ZStack {
-            if health == .good {
-                Circle().trim(from: 0.04, to: 0.30)
-                    .stroke(LinearGradient(colors: [color, color.opacity(0.8)], startPoint: .top, endPoint: .bottom),
-                            style: StrokeStyle(lineWidth: w, lineCap: .round))
-            } else {
-                Circle().trim(from: 0.04, to: 0.30).stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: w, lineCap: .round))
-                Circle().trim(from: 0.04, to: 0.30)
-                    .stroke(Paint.of(health), style: StrokeStyle(lineWidth: w, lineCap: .round, dash: [2, w * 1.5]))
-            }
-        }
-        .rotationEffect(.degrees(-90))
-        .frame(width: 34, height: 34)
-        .offset(x: -6, y: 6)
+        Image(systemName: health == .unknown ? "shield.lefthalf.filled" : (health == .good ? "checkmark.shield.fill" : "exclamationmark.shield.fill"))
+            .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: 34, height: 24)
+            .background(health == .unknown ? Color.white.opacity(0.14) : Paint.of(health).opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
-    /// A copy's disc with its health badge, drawn like the Today tiles.
-    private func badge(_ health: Health) -> some View {
-        let disc: CGFloat = 30
-        return ZStack {
-            Circle().fill(.white.opacity(0.95)).frame(width: disc, height: disc)
-            Image(systemName: "externaldrive.fill").font(.system(size: disc * 0.42, weight: .semibold)).foregroundStyle(Paint.of(CopyKind.swapDisk))
-            Image(systemName: health.symbol).font(.system(size: disc * 0.40, weight: .bold))
-                .symbolRenderingMode(.palette).foregroundStyle(.white, Paint.of(health))
-                .background(Circle().fill(.white).padding(1))
-                .offset(x: disc * 0.37, y: -disc * 0.37)
+    /// One piece of the session's step bar, drawn like StepBarCard draws it.
+    private func bar(_ m: StepMark) -> some View {
+        let shape = Capsule()
+        return Group {
+            switch m {
+            case .done: shape.fill(.white)
+            case .now: shape.fill(.white.opacity(0.5)).overlay(shape.strokeBorder(.white, lineWidth: 1.5))
+            case .todo: shape.fill(.white.opacity(0.22))
+            case .later: shape.fill(.white.opacity(0.22)).overlay(shape.strokeBorder(.white, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+            }
         }
-        .offset(x: -2, y: 2)
+        .frame(width: 30, height: 10)
+    }
+
+    /// A copy's age capsule, drawn like the Today tiles (0.6.1).
+    private func badge(_ health: Health) -> some View {
+        Image(systemName: health.symbol).font(.caption.weight(.bold)).foregroundStyle(.white)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(Capsule().fill(health == .good ? .white.opacity(0.18) : Paint.of(health)))
     }
 }
 

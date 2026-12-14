@@ -3,8 +3,8 @@ import BackupCore
 import CryptoKit
 
 /// The monthly session: a pilot's checklist, one step at a time.
-/// Before: the orb counts the steps. Running: the ring fills step by step and one panel shows the step at hand.
-/// Finished: the ring is full and the orb holds a tick.
+/// Before: a card with the month, the step count, the step bar and why. Running: the bar fills step by step and one panel shows the step at hand.
+/// Finished: the bar is full and the card says when the next session is.
 struct SessionView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var nav: Nav
@@ -175,37 +175,22 @@ struct SessionView: View {
         }
     }
 
-    private func heroWords(_ title: String, _ sentence: String) -> some View {
-        VStack(spacing: 3) {
-            Text(title).font(.title.weight(.bold)).foregroundStyle(.white).multilineTextAlignment(.center)
-            Text(sentence).font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.9))
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 8)
-        }
-        .padding(.top, 16)
-    }
+    private var monthTitle: String { "\(store.now.formatted(.dateTime.month(.wide))) session" }
 
     // MARK: Before starting
 
     private func startPage(wide: Bool, width: CGFloat) -> some View {
         let all = steps
         return layout(wide: wide) {
-            SessionOrb(marks: all.map { _ in .todo }, size: wide ? 230 : min(width * 0.55, 210)) {
-                VStack(spacing: -4) {
-                    Text("\(all.count)").font(.system(size: (wide ? 230 : min(width * 0.55, 210)) * 0.30, weight: .bold, design: .rounded))
-                    Text(all.count == 1 ? "step" : "steps").font(.headline).opacity(0.6)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(all.count) steps")
-            heroWords("This month's session", "About 20 minutes, plus waiting for the disks.")
+            StepBarCard(title: monthTitle, count: "\(all.count) steps", marks: all.map { _ in .todo },
+                        why: Rules.sessionWhy(all), note: "About 20 minutes, plus waiting for the disks.")
             MainButton("Start session", symbol: "play.fill", color: Paint.session, key: .cmdReturn) {
                 let r = newRecord(); store.update { $0.sessions.append(r) }
                 store.practiced("session")
             }
             .accessibilityIdentifier("session-start")
             .frame(maxWidth: 320)
-            .padding(.top, 18)
+            .padding(.top, 14)
             Button { sheet = .skip } label: {
                 Label("Skip this month", systemImage: "forward.end").font(.footnote.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.85)).padding(.vertical, 6).padding(.horizontal, 12)
@@ -244,17 +229,9 @@ struct SessionView: View {
         let s = store.library.settings
         var next = Rules.nextSession(after: store.now, day: s.sessionDay, hour: s.sessionHour)
         if Rules.monthKey(next) == month { next = Rules.nextSession(after: next, day: s.sessionDay, hour: s.sessionHour) }
-        let orb: CGFloat = wide ? 230 : min(width * 0.52, 200)
         return layout(wide: wide) {
-            SessionOrb(marks: [.later], size: orb) {
-                VStack(spacing: 0) {
-                    Image(systemName: "forward.end.fill").font(.system(size: orb * 0.22, weight: .bold))
-                    Text("skipped").font(.subheadline.weight(.semibold)).opacity(0.6)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Skipped this month")
-            heroWords("Skipped: \(skip.reason)", "No reminders this month. Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))).")
+            StepBarCard(title: "Skipped: \(skip.reason)", count: "", marks: [.later],
+                        why: "No reminders this month.", note: "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))).")
                 .accessibilityIdentifier("session-skipped")
             QuietButton("Do the session after all", symbol: "play.fill", color: .white, onGlass: true) {
                 store.update { lib in
@@ -280,37 +257,16 @@ struct SessionView: View {
         let handled = all.filter { record.done.contains($0.id) || record.later.contains($0.id) }
         let current = all.first { !record.done.contains($0.id) && !record.later.contains($0.id) }
         let after = current.flatMap { c in all.drop { $0.id != c.id }.dropFirst().first { !record.done.contains($0.id) && !record.later.contains($0.id) } }
-        let orb: CGFloat = wide ? 230 : min(width * 0.46, 180)
         let marks: [StepMark] = all.map { s in
             record.done.contains(s.id) ? .done : (record.later.contains(s.id) ? .later : (s.id == current?.id ? .now : .todo))
         }
         let number = min(handled.count + 1, all.count)
         return layout(wide: wide) {
-            SessionOrb(marks: marks, size: orb) {
-                if current == nil {
-                    Image(systemName: "checkmark").font(.system(size: orb * 0.26, weight: .bold))
-                } else {
-                    VStack(spacing: -6) {
-                        Text("Step").font(.subheadline.weight(.semibold)).opacity(0.6)
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text("\(number)").font(.system(size: orb * 0.30, weight: .bold, design: .rounded))
-                                .contentTransition(.numericText())
-                            Text("of \(all.count)").font(.system(size: orb * 0.11, weight: .semibold, design: .rounded)).opacity(0.55)
-                        }
-                    }
-                    .offset(y: -orb * 0.02)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(current == nil ? "All steps handled" : "Step \(number) of \(all.count)")
-            .accessibilityValue("\(handled.count) of \(all.count) handled")
-            .accessibilityIdentifier("session-progress")
-            if wide {
-                heroWords("Session under way", progressWords(record))
-            } else {
-                Text(progressWords(record)).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.9))
-                    .multilineTextAlignment(.center).padding(.top, 12)
-            }
+            StepBarCard(title: monthTitle, count: current == nil ? "All \(all.count) handled" : "Step \(number) of \(all.count)", marks: marks,
+                        why: Rules.sessionWhy(all), note: progressWords(record))
+                .accessibilityElement(children: .combine)
+                .accessibilityValue("\(handled.count) of \(all.count) handled")
+                .accessibilityIdentifier("session-progress")
         } rest: {
             let back = Rules.previousStep(all, record: record)
             Group {
@@ -519,21 +475,14 @@ struct SessionView: View {
 
     private func finishedPage(_ record: SessionRecord, _ finished: Date, wide: Bool, width: CGFloat) -> some View {
         let next = Rules.nextSession(after: store.now, day: store.library.settings.sessionDay, hour: store.library.settings.sessionHour)
-        let orb: CGFloat = wide ? 230 : min(width * 0.52, 200)
         let marks: [StepMark] = Array(repeating: .done, count: record.done.count) + Array(repeating: .later, count: record.later.count)
         let titles = (record.steps ?? [])
         let putOff = record.later.map { id in titles.first { $0.id == id }?.title ?? id }
         let partner = store.realSettings.partnerName
         return layout(wide: wide) {
-            SessionOrb(marks: marks.isEmpty ? [.done] : marks, size: orb) {
-                VStack(spacing: 0) {
-                    Image(systemName: "checkmark").font(.system(size: orb * 0.26, weight: .bold))
-                    Text("done").font(.subheadline.weight(.semibold)).opacity(0.6)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Session done")
-            heroWords("Done for this month", "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(next.formatted(date: .omitted, time: .shortened)).")
+            StepBarCard(title: "Done for \(store.now.formatted(.dateTime.month(.wide)))", count: "\(record.done.count) of \(record.done.count + record.later.count) done", marks: marks.isEmpty ? [.done] : marks,
+                        why: Rules.sessionWhy(record.steps ?? []), note: "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(next.formatted(date: .omitted, time: .shortened)).")
+                .accessibilityIdentifier("session-done-card")
             MainButton("Put next in PARAGON", symbol: "tray.and.arrow.down.fill", color: Paint.paragon, key: .cmd("p")) {
                 if store.isSample { practiceNote = "Not in the practice round: PARAGON is not opened."; return }
                 if let url = Rules.paragonLink(text: Rules.paragonSessionText(next)) { openURL(url) }
@@ -672,47 +621,46 @@ struct SessionView: View {
     #endif
 }
 
-/// The session's instrument: a white orb inside a ring with one segment per step.
-/// Done = solid white, put off = dotted white, the step at hand = half lit, still to do = faint.
-struct SessionOrb<Content: View>: View {
-
+/// 0.6.1: the session's card instead of a ring — the month, a count, one bar piece per step and why it is done.
+/// Done = solid white, put off = striped, the step at hand = half lit and outlined, still to do = faint.
+struct StepBarCard: View {
+    var title: String
+    var count: String
     var marks: [StepMark]
-    var size: CGFloat
-    @ViewBuilder var content: Content
+    var why: String
+    var note: String
 
     var body: some View {
-        let n = max(marks.count, 1)
-        let gap = n == 1 ? 0.0 : min(0.012, 0.25 / Double(n))
-        let width = size * 0.063
-        ZStack {
-            Circle().fill(.white.opacity(0.10)).frame(width: size * 1.13, height: size * 1.13)
-            ForEach(Array(marks.enumerated()), id: \.offset) { i, m in
-                let from = Double(i) / Double(n) + gap, to = Double(i + 1) / Double(n) - gap
-                let arc = Circle().trim(from: from, to: to)
-                Group {
-                    switch m {
-                    case .done:
-                        arc.stroke(.white, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                    case .now:
-                        arc.stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                    case .todo:
-                        arc.stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                    case .later:
-                        ZStack {
-                            arc.stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                            arc.stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [0.1, width * 1.6]))
-                        }
-                    }
-                }
-                .rotationEffect(.degrees(-90))
-                .frame(width: size, height: size)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.title2.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
+                Spacer(minLength: 6)
+                if !count.isEmpty { Text(count).font(.headline).opacity(0.9).contentTransition(.numericText()) }
             }
-            Circle().fill(RadialGradient(colors: [.white, Color(red: 0.90, green: 0.90, blue: 1.0)], center: UnitPoint(x: 0.35, y: 0.28), startRadius: 4, endRadius: size * 0.6))
-                .frame(width: size * 0.75, height: size * 0.75)
-                .shadow(color: .black.opacity(0.28), radius: 18, y: 12)
-            content.foregroundStyle(Color(red: 0.22, green: 0.18, blue: 0.50))
+            HStack(spacing: 4) {
+                ForEach(Array(marks.enumerated()), id: \.offset) { _, m in
+                    piece(m).frame(height: 10).frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+            Label(why, systemImage: "lightbulb.fill").font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            if !note.isEmpty { Text(note).font(.footnote).opacity(0.85).fixedSize(horizontal: false, vertical: true) }
         }
-        .frame(width: size * 1.13, height: size * 1.13)
+        .foregroundStyle(.white)
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Paint.session.opacity(0.55), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1))
+    }
+
+    @ViewBuilder private func piece(_ m: StepMark) -> some View {
+        let shape = Capsule()
+        switch m {
+        case .done: shape.fill(.white)
+        case .now: shape.fill(.white.opacity(0.5)).overlay(shape.strokeBorder(.white, lineWidth: 1.5))
+        case .todo: shape.fill(.white.opacity(0.22))
+        case .later: shape.fill(.white.opacity(0.22)).overlay(shape.strokeBorder(.white, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+        }
     }
 }
 
@@ -1019,5 +967,5 @@ private extension View {
     }
 }
 
-/// How a step stands in the session ring.
+/// How a step stands in the session's step bar.
 enum StepMark { case done, later, now, todo }
