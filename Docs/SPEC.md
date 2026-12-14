@@ -1,0 +1,83 @@
+# AMS Backup Manager: specification, version 0.1 (14 Dec 2026)
+
+## Purpose
+A read-only watcher and guide for one person's backups. It never copies, moves or removes anything on a disk. It looks at dates, tells plainly how fresh each copy is, walks through a monthly session, and prepares a message to a partner. One shared codebase for Mac and iPhone/iPad.
+
+## The five copies
+1. **Mirror box** at home: two 8 TB disks mirrored, Time Machine over Wi-Fi. Starts as "Not set up" until bought.
+2. **Swap disk A** and 3. **Swap disk B**: take turns at home and at work. Time Machine.
+4. **Full clone of the Mac**: Carbon Copy Cloner, at home.
+5. **Internet copy**: Backblaze. Starts as "Not set up". It holds only photos whose originals are downloaded on that Mac.
+
+## Health words (one meaning everywhere)
+Fresh = green tick, Soon = amber clock, Late = red cross, Not known = grey question mark. Always a symbol and a word with the colour.
+
+## Age limits (days: up to the first number green, up to the second amber, older red)
+| Item | Green | Amber |
+|---|---|---|
+| Mirror box | 3 | 7 |
+| Swap disks | 35 | 60 |
+| Full clone | 35 | 60 |
+| Internet copy | 2 | 7 |
+| Photos export | 100 | 130 |
+| Restore test | 35 | 45 |
+
+A copy not set up reads "Not set up" (Not known). A set-up copy without a date reads "No date yet". No restore test: "Never tested". No photo export: "Never exported".
+
+## Headline
+Worst copy first: if any set-up copy is not Fresh the headline is Soon or Late and names it. Else, if copies are not set up: Soon. Else, if no restore test passed within 35 days: Soon, "Not proven yet". Else, if both swap disks are in the same place: Soon. Green ("All N copies are fresh and proven") only when every copy is Fresh, a restore test passed within 35 days, and the two swap disks are in different places.
+
+## Where each date comes from
+- **Checked by the app** (eye): the Mac read it itself (Time Machine's own record, Carbon Copy Cloner's task record, the date a disk was last seen plugged in). Only this counts as proof.
+- **You told us** (hand): the person typed the date. Never proof.
+- Time Machine's record needs Full Disk Access, switched on once in System Settings, Privacy & Security. Without it Time Machine rows say "Can't check".
+- Disk health of USB disks cannot be read. The app never claims a disk is healthy.
+
+## What is synced
+Status only, through iCloud Drive in the file `library.json`: copies, dates, places, restore results, sessions, rescue page text, settings, and what the Mac last found out. Never file names, never paths from a backup, never file contents. Two devices are merged per record: the newer change wins for copies; lists join by id; removed ids stay removed. A file from a newer format is never overwritten; a file that cannot be read is never overwritten.
+
+## The session
+Monthly on day 27 at 17:00 (day 1 to 28 and the hour can be changed in Settings). Steps are built from the copies set up:
+1. Look at the mirror box (lights steady, Time Machine ran this week).
+2. Plug in the swap disk that is at home; wait for Time Machine.
+3. Plug in the clone disk; Carbon Copy Cloner starts by itself.
+4. Look at the internet copy.
+5. Bring one file back and compare it (the restore test, every session).
+6. Export the photos of the quarter, only if the photo export is not Fresh.
+7. Pack the swap disk from home for work, and bring the other home.
+8. Message to the partner.
+A step can be put off with "Later"; it then stays visible on the Overview.
+
+## Reminders
+Three, then quiet: on the day, 2 days later, 5 days later. Can be switched off in Settings. A finished session stops them.
+
+## Photos
+Every quarter the photos are exported (Unmodified Originals) to a disk. The app shows the last export date and the quarter's name.
+
+## PARAGON link
+The next session can be added to PARAGON's Inbox with one tap: `amspara://capture?text=…&target=inbox`. The text is "Backup session (AMS Backup Manager) HH:mm" plus the date.
+
+## The partner message
+Wording rule: never a bare "all safe". It says the number of fresh copies, then either which copies are not fresh and why, or whether a restore test proves it. It always ends by pointing to the rescue page. The app only opens a ready message (to the number or Apple address in Settings, or the share sheet when empty). It never sends by itself.
+
+## The rescue page "If <name> is not here"
+Four free-text parts: Where the disks are; What to do; Who to call; Accounts and recovery sheets. A fixed warning: never write passwords or keys here. It shows "Last changed <date>" and "check again after <date + 6 months>". It can be shared or printed as plain text.
+
+## Only for your devices
+A card shown only when something needs attention: an Apple update is waiting; both swap disks are in one place; the Mac cannot read Time Machine; a disk is 5 or more years old; the Mac has not reported for more than 14 days.
+
+## Privacy and safety
+- Read-only: nothing on a backup disk is written, moved or removed.
+- No account, no server of our own, no tracking. Data lives in the person's own iCloud.
+- Passwords and keys are never stored; the rescue page warns against it.
+- This public repository holds invented values only.
+
+## Known limits
+- Disk health of USB disks cannot be read.
+- The internet copy holds only photos whose originals are downloaded on that Mac.
+- iPhone and iPad only show what the Mac reported.
+- Dates the person typed are not proof.
+
+## Hardware recommendation
+- Mirror: Synology DS725+ with two 8 TB disks, Time Machine over Wi-Fi.
+- Internet copy: Backblaze, photos only if the originals are downloaded.
