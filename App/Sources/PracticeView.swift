@@ -22,7 +22,7 @@ struct PracticeBar: View {
                 Image(systemName: "graduationcap.fill").font(.title3)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Practice round").font(.headline).lineLimit(1)
-                    Text("Invented copies. Nothing is saved.").font(.caption).opacity(0.8).lineLimit(2)
+                    Text("Invented copies. Nothing is saved.").font(.caption).opacity(0.92).lineLimit(2)
                 }
                 Spacer(minLength: 6)
                 Button { withAnimation(.snappy) { open.toggle() } } label: {
@@ -51,6 +51,8 @@ struct PracticeBar: View {
                     .foregroundStyle(Paint.practice)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(.white, in: Capsule())
+                    // The chip is white by day and by night, so its grey key sign keeps the day colours (0.6.2).
+                    .environment(\.colorScheme, .light)
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -68,9 +70,9 @@ struct PracticeBar: View {
                                     .font(.body.weight(.semibold)).frame(width: 22)
                                     .accessibilityIdentifier(ticked ? "practice-tick-\(task.id)" : "practice-open-\(task.id)")
                                 Image(systemName: task.symbol).frame(width: 20).opacity(0.85)
-                                Text("\(i + 1). \(task.title)").strikethrough(ticked, color: .white.opacity(0.6))
+                                Text("\(i + 1). \(task.title)").strikethrough(ticked, color: .white.opacity(0.8))
                                 Spacer(minLength: 4)
-                                Text(ticked ? "Tried" : "Go there").font(.caption).opacity(0.7)
+                                Text(ticked ? "Tried" : "Go there").font(.caption).opacity(0.92)
                             }
                             .font(.subheadline)
                             .opacity(ticked ? 0.75 : 1)
@@ -84,7 +86,7 @@ struct PracticeBar: View {
                     Text(done == Store.practiceTasks.count
                          ? "All five tried. End brings your own copies back, exactly as they were."
                          : "Each line ticks itself when done; tap one to go there. End brings your own copies back, exactly as they were.")
-                        .font(.caption).opacity(0.75).padding(.top, 4).padding(.leading, 6)
+                        .font(.caption).opacity(0.92).padding(.top, 4).padding(.leading, 6)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -121,11 +123,11 @@ struct PracticeRow: View {
                 IconTile("graduationcap.fill", color: Paint.practice, size: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Practice round").font(.headline)
-                    Text("Three minutes with invented copies; yours are not touched").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Three minutes with invented copies; yours are not touched").font(.subheadline).foregroundStyle(.subtle)
                 }
                 Spacer(minLength: 4)
                 KeyHint("P", onColour: false)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.faint)
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
             .contentShape(Rectangle())
@@ -161,7 +163,7 @@ struct PracticeOffer: View {
             }
             .accessibilityIdentifier("offer-start")
             Button { store.practiceOfferSeen(); dismiss() } label: { KeyedWord("Not now", "esc") }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .buttonStyle(.plain).foregroundStyle(.subtle)
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("offer-not-now")
         }
@@ -213,7 +215,7 @@ struct PracticeReady: View {
                 }
                 .accessibilityIdentifier("ready-session")
                 Button { store.practiceEnded = false; dismiss() } label: { KeyedWord("Later", "esc") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).keyboardShortcut(.cancelAction)
+                    .buttonStyle(.plain).foregroundStyle(.subtle).keyboardShortcut(.cancelAction)
             } else {
                 MainButton("Done", symbol: "checkmark", color: Paint.practice, key: .cmdReturn) {
                     store.practiceEnded = false; dismiss()

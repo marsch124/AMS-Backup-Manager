@@ -10,7 +10,7 @@ struct KeyPlacesList: View {
         VStack(alignment: .leading, spacing: 8) {
             if store.library.keyPlaces.isEmpty {
                 Text("Nothing written down yet. Add where each recovery key is kept.")
-                    .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.subheadline).foregroundStyle(.subtle).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(store.library.keyPlaces) { place in
                 Button { editing = place } label: {
@@ -18,7 +18,7 @@ struct KeyPlacesList: View {
                         IconTile("key.fill", color: Paint.rescue, size: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(place.what).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                            Text(place.place).font(.subheadline).foregroundStyle(.secondary)
+                            Text(place.place).font(.subheadline).foregroundStyle(.subtle)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 4)
@@ -41,6 +41,9 @@ struct KeyPlacesList: View {
             .accessibilityIdentifier("keyplace-add")
         }
         .sheet(item: $editing) { KeyPlaceEditView(place: $0) }
+        #if DEBUG
+        .onAppear { DebugSheet.open("keyplace") { editing = store.library.keyPlaces.first ?? KeyPlace(what: "", place: "", updatedAt: store.now) } }
+        #endif
     }
 }
 
@@ -59,7 +62,7 @@ struct KeyPlaceEditView: View {
                 Section {
                     Label(RescueRules.keyWarning, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Paint.of(Health.late))
+                        .partColor(Paint.of(Health.late))
                         .accessibilityIdentifier("keyplace-warning")
                 }
                 Section("What it is") {
@@ -84,7 +87,7 @@ struct KeyPlaceEditView: View {
                         .accessibilityIdentifier("keyplace-place")
                     if let refused {
                         Label(refused, systemImage: "xmark.circle.fill")
-                            .font(.footnote.weight(.semibold)).foregroundStyle(Paint.of(Health.late))
+                            .font(.footnote.weight(.semibold)).partColor(Paint.of(Health.late))
                             .accessibilityIdentifier("keyplace-refused")
                     }
                 }

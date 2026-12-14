@@ -146,14 +146,14 @@ struct CalendarCard: View {
         Card("Your calendar", symbol: "calendar.badge.plus", color: Paint.session) {
             switch cal.state(s) {
             case .notAdded:
-                Text(when + ", one hour, with an alert.").font(.footnote).foregroundStyle(.secondary)
+                Text(when + ", one hour, with an alert.").font(.footnote).foregroundStyle(.subtle)
                 QuietButton("Put it in my calendar", symbol: "calendar.badge.plus", color: Paint.session, key: .cmd("d")) {
                     Task { await cal.add(store: store) }
                 }
                 .disabled(cal.busy)
                 .accessibilityIdentifier("session-calendar-add")
             case .changed:
-                Text("The day or hour changed. Your calendar still has the old time.").font(.footnote).foregroundStyle(.secondary)
+                Text("The day or hour changed. Your calendar still has the old time.").font(.footnote).foregroundStyle(.subtle)
                 QuietButton("Update calendar", symbol: "arrow.triangle.2.circlepath", color: Paint.session, key: .cmd("d")) {
                     Task { await cal.update(store: store) }
                 }
@@ -161,7 +161,7 @@ struct CalendarCard: View {
                 .accessibilityIdentifier("session-calendar-update")
             case .upToDate:
                 Label("In your calendar on this device: " + when.lowercased(), systemImage: "checkmark")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.subtle)
                     .accessibilityIdentifier("session-calendar-done")
             }
             if let m = cal.message {
@@ -186,7 +186,7 @@ struct YearStrip: View {
         let cells = Rules.yearMonths(store.library, year: year, now: store.now)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("This year").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                Text("This year").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
                 Spacer()
                 Text(Rules.yearCountText(cells)).font(.footnote.weight(.semibold)).foregroundStyle(.white)
                     .accessibilityIdentifier("session-year-count")
@@ -198,7 +198,7 @@ struct YearStrip: View {
                             mark(cell.state)
                                 .frame(width: 22, height: 22)
                             Text(Self.letters[cell.month - 1]).font(.caption2.weight(.semibold))
-                                .foregroundStyle(.white.opacity(cell.state == .future ? 0.4 : 0.85))
+                                .foregroundStyle(.white.opacity(cell.state == .future ? 0.85 : 1))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
@@ -223,7 +223,7 @@ struct YearStrip: View {
     @ViewBuilder private func mark(_ s: MonthState) -> some View {
         switch s {
         case .done: Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(.white)
-        case .skipped: Image(systemName: "forward.end.circle.fill").font(.system(size: 20)).foregroundStyle(.white.opacity(0.75))
+        case .skipped: Image(systemName: "forward.end.circle.fill").font(.system(size: 20)).foregroundStyle(.white.opacity(0.9))
         case .missed: Circle().strokeBorder(.white.opacity(0.75), lineWidth: 1.6)
         case .open: Circle().strokeBorder(.white, style: StrokeStyle(lineWidth: 1.6, dash: [2.5, 2.5]))
         case .future: Circle().fill(.white.opacity(0.14))
@@ -318,14 +318,14 @@ struct YearReviewView: View {
                         FactRow(symbol: "hourglass", color: Paint.care, name: "Longest time between sessions",
                                 value: r.longestGapDays.map { "\($0) days" } ?? "Not known yet")
                         Text("Compared = checked by the app. The other restore tests are your word.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(.subtle)
                     }
                     .accessibilityIdentifier("year-review")
                     ShareLink(item: Rules.yearReviewText(r)) {
                         Label("Share", systemImage: "square.and.arrow.up")
                             .font(.body.weight(.semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity)
-                            .background(Paint.session, in: Capsule())
+                            .background(Readable.fill(Paint.session), in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -343,7 +343,7 @@ struct YearReviewView: View {
             .navigationTitle("Your year")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { KeyedWord("Done", "esc") }.keyboardShortcut(.cancelAction)
+                    Button { dismiss() } label: { KeyedWord("Done", "esc") }.sheetDoneTint().keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("year-review-done")
                 }
             }

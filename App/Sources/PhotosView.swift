@@ -32,6 +32,9 @@ struct PhotosView: View {
             }
         }
         .sheet(isPresented: $adding) { PhotoExportSheet { } }
+        #if DEBUG
+        .onAppear { DebugSheet.open("photoexport") { adding = true } }
+        #endif
     }
 
     // MARK: The instrument
@@ -51,7 +54,7 @@ struct PhotosView: View {
         .accessibilityLabel(days.map { "\(Int($0)) days since the last export, \(status.health.word)" } ?? "No export yet")
         .accessibilityIdentifier("photos-dial")
         Text(last == nil ? "No export noted yet" : "days since the last export · may be up to \(limit)")
-            .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+            .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.92))
             .multilineTextAlignment(.center)
             .padding(.top, 10)
 
@@ -94,7 +97,7 @@ struct PhotosView: View {
         }
         Card("Exports so far", symbol: "tray.full.fill", color: Paint.photos) {
             if exports.isEmpty {
-                Text("None yet. The first one is part of the next session.").font(.subheadline).foregroundStyle(.secondary)
+                Text("None yet. The first one is part of the next session.").font(.subheadline).foregroundStyle(.subtle)
             }
             ForEach(Array(exports.enumerated()), id: \.element.id) { i, e in
                 if i > 0 { Divider().padding(.leading, 42) }
@@ -114,7 +117,7 @@ struct PhotosView: View {
             FactRow(symbol: "photo.stack.fill", color: Paint.photos, name: "Library on the Mac", value: bytes.map { CopiesView.size($0) } ?? "Not measured yet")
             if bytes != nil {
                 Label("Checked by the app", systemImage: "checkmark.seal.fill").labelStyle(CopyEvidenceLabel(color: Paint.photos))
-                    .font(.footnote).foregroundStyle(.secondary).padding(.leading, 40)
+                    .font(.footnote).foregroundStyle(.subtle).padding(.leading, 40)
             }
             if let growth {
                 let sentence = MacChecks.photoGrowthSentence(growth.disk, months: growth.months) + "."
@@ -122,7 +125,7 @@ struct PhotosView: View {
                 else { Text(sentence).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
             } else {
                 Text("The Mac measures the library once a month; the forecast needs two measurements a month apart.")
-                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.footnote).foregroundStyle(.subtle).fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityIdentifier("photos-room")
@@ -135,14 +138,14 @@ struct PhotosView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(Rules.quarterName(e.date)).font(.subheadline.weight(.semibold))
                 Text(e.date.formatted(date: .abbreviated, time: .omitted) + (disk.map { " · \($0)" } ?? ""))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.subtle)
                 if let note = e.note {
-                    Text(note).font(.footnote).foregroundStyle(.secondary).italic().fixedSize(horizontal: false, vertical: true)
+                    Text(note).font(.footnote).foregroundStyle(.subtle).italic().fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 4)
             Text(e.itemCount.map { "\($0.formatted()) items" } ?? "Count not noted")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(.subtle)
         }
         .accessibilityElement(children: .combine)
     }
@@ -150,7 +153,7 @@ struct PhotosView: View {
     private func step(_ n: Int, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(n)").font(.footnote.weight(.bold)).foregroundStyle(.white)
-                .frame(width: 22, height: 22).background(Paint.photos, in: Circle())
+                .frame(width: 22, height: 22).background(Readable.fill(Paint.photos), in: Circle())
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
             Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
         }

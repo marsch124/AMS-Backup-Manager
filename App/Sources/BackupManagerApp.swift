@@ -79,6 +79,21 @@ final class Nav: ObservableObject {
     }
 }
 
+#if DEBUG
+/// Pictures only: "-sheet copy|copyedit|add|restore|photos|tell|skip|review|rescueedit|guide-<name>|settingsedit|keyplace|photoexport|boxconnect|practice"
+/// opens that sheet on its page, so every sheet can be photographed by day and by night (0.6.2 readability check).
+enum DebugSheet {
+    static var wanted: String? {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: "-sheet"), i + 1 < a.count else { return nil }
+        return a[i + 1]
+    }
+    static func open(_ name: String, _ act: @escaping () -> Void) {
+        if wanted == name { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: act) }
+    }
+}
+#endif
+
 #if os(macOS) && DEBUG
 import AppKit
 /// Pictures of the Mac app's own window for the guide: "-shot" saves one into the app's own folder and quits.
@@ -94,14 +109,21 @@ enum SelfShot {
                 NSApp.windows.first(where: { $0.isVisible })?.setFrame(NSRect(x: 0, y: 0, width: w, height: h), display: true)
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-            guard let window = NSApp.windows.first(where: { $0.isVisible }), let view = window.contentView?.superview ?? window.contentView,
+        // "-sheet copy": the sheet attached to the window is photographed instead, named after it (0.6.2).
+        let sheetName = DebugSheet.wanted
+        DispatchQueue.main.asyncAfter(deadline: .now() + (sheetName == nil ? 2.5 : 3.5)) {
+            guard let main = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil && $0.attachedSheet != nil })
+                    ?? NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }) else { exit(2) }
+            var window: NSWindow = main
+            if sheetName != nil { while let inner = window.attachedSheet { window = inner } }
+            guard let view = window.contentView?.superview ?? window.contentView,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(2) }
             view.cacheDisplay(in: view.bounds, to: rep)
             let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("shots")
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("\(screen.rawValue)-\(dark ? "dark" : "light").png"))
-            exit(0)
+            let name = sheetName.map { "sheet-\($0)" } ?? screen.rawValue
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("\(name)-\(dark ? "dark" : "light").png"))
+            exit(window === main && sheetName != nil ? 3 : 0)
         }
     }
 }
@@ -226,6 +248,9 @@ struct RootView: View {
         content
             .sheet(isPresented: $store.offerPractice, onDismiss: { store.practiceOfferSeen() }) { PracticeOffer() }
             .sheet(isPresented: $store.practiceEnded) { PracticeReady() }
+            #if DEBUG
+            .onAppear { DebugSheet.open("practice") { store.offerPractice = true } }
+            #endif
     }
 
     @ViewBuilder private var content: some View {
@@ -269,7 +294,7 @@ struct RootView: View {
                 }
                 Spacer()
                 Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
-                    .font(.caption).foregroundStyle(.white.opacity(0.6)).padding(.leading, 8)
+                    .font(.caption).foregroundStyle(.white.opacity(0.9)).padding(.leading, 8)
             }
             // The window bar is hidden: keep everything clear of the top 44 points, where clicks do not land.
             .padding(.top, 50).padding(.horizontal, 10).padding(.bottom, 12)
@@ -308,7 +333,7 @@ struct RootView: View {
                 .accessibilityIdentifier("tab-\(s.rawValue)")
             }
         }
-        .tint(Color(red: 0.52, green: 0.40, blue: 0.92))
+        .tint(Paint.accent)
         .safeAreaInset(edge: .top, spacing: 0) {
             if store.practice { PracticeBar().padding(.horizontal, 10).padding(.top, 2) }
         }
@@ -352,10 +377,10 @@ struct MoreView: View {
                             IconTile(s.symbol, color: s.color, size: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.title).font(.headline)
-                                Text(s.hint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                                Text(s.hint).font(.footnote).foregroundStyle(.subtle).multilineTextAlignment(.leading)
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.faint)
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading).panel()
                         .contentShape(Rectangle())

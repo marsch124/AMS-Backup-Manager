@@ -107,6 +107,9 @@ struct BoxHealthView: View {
         #if os(macOS)
         .sheet(isPresented: $connecting) { BoxConnectView(embedded: false) }
         #endif
+        #if DEBUG
+        .onAppear { DebugSheet.open("boxconnect") { connecting = true } }
+        #endif
     }
 
     // MARK: (1) Not connected
@@ -168,7 +171,7 @@ struct BoxHealthView: View {
                 VStack(spacing: 2) {
                     Image(systemName: BoxWords.symbol(head.state)).font(.system(size: size * 0.2, weight: .semibold)).foregroundStyle(Paint.of(h))
                     Text(BoxWords.word(head.state)).font(.system(size: size * 0.11, weight: .bold, design: .rounded))
-                    Text(poolWords).font(.caption.weight(.semibold)).opacity(0.6)
+                    Text(poolWords).font(.caption.weight(.semibold)).opacity(0.85)
                 }
                 .foregroundStyle(Color(red: 0.22, green: 0.18, blue: 0.50))
             }
@@ -182,7 +185,7 @@ struct BoxHealthView: View {
             }
             .padding(.top, 2)
             Label(reading.map { "Read \(Rules.ageText($0.readAt, now: store.now).lowercased()) by the Mac" } ?? "Not read yet", systemImage: "desktopcomputer")
-                .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.8)).padding(.top, 8)
+                .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.92)).padding(.top, 8)
                 .accessibilityIdentifier("box-read-age")
         }
         .frame(maxWidth: .infinity)
@@ -200,7 +203,7 @@ struct BoxHealthView: View {
                 }
             }())
             Label("Unverified until the box is here: the app has not seen a real box answer these yet.", systemImage: "questionmark.circle.fill")
-                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.footnote).foregroundStyle(.subtle).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityIdentifier("box-extras")
     }
@@ -228,11 +231,11 @@ struct BoxHealthView: View {
                 IconTile("internaldrive.fill", color: Paint.box, size: 34)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(d.name).font(.headline)
-                    if let s = BoxWords.slot(d.slot) { Text(s).font(.caption).foregroundStyle(.secondary) }
+                    if let s = BoxWords.slot(d.slot) { Text(s).font(.caption).foregroundStyle(.subtle) }
                 }
                 Spacer(minLength: 0)
             }
-            if !d.model.isEmpty { Text(d.model).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
+            if !d.model.isEmpty { Text(d.model).font(.footnote).foregroundStyle(.subtle).lineLimit(1).minimumScaleFactor(0.8) }
             BoxTemperatureMeter(celsius: d.temperatureC)
             BoxDiskHealthWord(health: w.health, word: w.word)
         }
@@ -250,7 +253,7 @@ struct BoxHealthView: View {
             #if os(macOS)
             if let problem = probe.boxProblem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").font(.footnote.weight(.medium))
-                    .foregroundStyle(Paint.of(.late)).fixedSize(horizontal: false, vertical: true)
+                    .partColor(Paint.of(.late)).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("box-problem")
             }
             HStack(spacing: 10) {
@@ -272,7 +275,7 @@ struct BoxHealthView: View {
             .padding(.top, 2)
             #else
             Label("The Mac reads the box every 6 hours; this shows its last reading.", systemImage: "desktopcomputer")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(.subtle)
             #endif
         }
     }
@@ -286,9 +289,9 @@ struct BoxDiskHealthWord: View {
     var body: some View {
         Label(word, systemImage: health.symbol)
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(Paint.of(health)).brightness(scheme == .dark ? 0.18 : -0.08)
+            .foregroundStyle(Readable.text(Paint.of(health), dark: scheme == .dark))
             .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(Paint.of(health).opacity(0.16), in: Capsule())
+            .background(Paint.of(health).opacity(scheme == .dark ? 0.16 : 0.12), in: Capsule())
     }
 }
 
@@ -297,7 +300,7 @@ struct BoxTemperatureMeter: View {
     var celsius: Int?
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "thermometer.medium").foregroundStyle(.secondary)
+            Image(systemName: "thermometer.medium").foregroundStyle(.subtle)
             Text(celsius.map { "\($0) °C" } ?? "Not known").font(.subheadline.weight(.semibold).monospacedDigit())
             if let c = celsius {
                 GeometryReader { g in
@@ -373,7 +376,7 @@ struct BoxConnectView: View {
                 .accessibilityIdentifier("box-test")
                 if let result {
                     Label(result.text, systemImage: result.ok ? Health.good.symbol : "exclamationmark.triangle.fill")
-                        .foregroundStyle(Paint.of(result.ok ? .good : .late)).font(.callout)
+                        .partColor(Paint.of(result.ok ? .good : .late)).font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("box-test-result")
                 }
@@ -381,7 +384,7 @@ struct BoxConnectView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Certificate fingerprint (SHA-256)").font(.footnote.weight(.semibold))
                         Text(Self.grouped(fp)).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
-                        Text("On the box: Control Panel, Security, Certificate. Trust it only if the two match.").font(.footnote).foregroundStyle(.secondary)
+                        Text("On the box: Control Panel, Security, Certificate. Trust it only if the two match.").font(.footnote).foregroundStyle(.subtle)
                         Button("Trust this certificate") { pin = fp; offerPin = nil; Task { await test() } }
                             .accessibilityIdentifier("box-trust")
                     }
@@ -389,7 +392,7 @@ struct BoxConnectView: View {
                 }
             }
             if let problem {
-                Section { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Paint.of(.late)) }
+                Section { Label(problem, systemImage: "exclamationmark.triangle.fill").partColor(Paint.of(.late)) }
             }
             if !isNew {
                 Section {

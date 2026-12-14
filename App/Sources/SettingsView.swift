@@ -205,7 +205,7 @@ struct SettingsView: View {
                             .accessibilityIdentifier("settings-reminders")
                     }
                     Text("Three reminders: on the day, 2 days later and 5 days later, then quiet.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.subtle)
                         .fixedSize(horizontal: false, vertical: true)
                     // 0.6 session switches.
                     switchRow("sunset.fill", "The evening before: find your disks", id: "settings-day-before", \.dayBeforeNudge)
@@ -231,7 +231,7 @@ struct SettingsView: View {
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("settings-partner-address")
                     Text("Used only to open a ready message; the app never sends anything by itself.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.subtle)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -240,7 +240,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings-edit")
 
                 Text(versionText)
-                    .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+                    .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.92))
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 8)
                     .accessibilityIdentifier("settings-version")
@@ -249,6 +249,9 @@ struct SettingsView: View {
             .frame(maxWidth: 600).frame(maxWidth: .infinity)
         }
         .sheet(isPresented: $editing) { SettingsEditView() }
+        #if DEBUG
+        .onAppear { DebugSheet.open("settingsedit") { editing = true } }
+        #endif
     }
 
     private func guideRow(_ page: GuidePage, _ symbol: String, _ color: Color, _ detail: String) -> some View {
@@ -257,11 +260,11 @@ struct SettingsView: View {
                 IconTile(symbol, color: color, size: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(page.title).font(.headline)
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    Text(detail).font(.subheadline).foregroundStyle(.subtle)
                 }
                 Spacer(minLength: 4)
                 KeyHint(page.key.label, onColour: false)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.faint)
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
             .contentShape(Rectangle())
@@ -374,10 +377,10 @@ struct GuideView: View {
                 .accessibilityIdentifier("guide-picture-\(part.id)")
                 #if os(macOS)
                 Label("Click the picture to see it bigger", systemImage: "arrow.up.left.and.arrow.down.right")
-                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    .font(.caption).foregroundStyle(.subtle).frame(maxWidth: .infinity)
                 #else
                 Label("Tap the picture to see it bigger", systemImage: "arrow.up.left.and.arrow.down.right")
-                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    .font(.caption).foregroundStyle(.subtle).frame(maxWidth: .infinity)
                 #endif
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -386,7 +389,7 @@ struct GuideView: View {
                         Text("\(index + 1)")
                             .font(.caption.weight(.bold)).foregroundStyle(.white)
                             .frame(width: 20, height: 20)
-                            .background(color, in: Circle())
+                            .background(Readable.fill(color), in: Circle())
                             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                         Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     }
@@ -422,7 +425,7 @@ private struct PictureSheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { KeyedWord("Done", "esc") }
+                    Button { dismiss() } label: { KeyedWord("Done", "esc") }.sheetDoneTint()
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("guide-picture-done")
                 }
@@ -449,7 +452,7 @@ struct SignsView: View {
                                 SignSwatch(kind: sign.kind)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(sign.name).font(.subheadline.weight(.semibold))
-                                    Text(sign.meaning).font(.subheadline).foregroundStyle(.secondary)
+                                    Text(sign.meaning).font(.subheadline).foregroundStyle(.subtle)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 0)
@@ -508,7 +511,7 @@ struct SignSwatch: View {
         case .mainButton:
             Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 38, height: 18)
-                .background(LinearGradient(colors: [Paint.session.opacity(0.85), Paint.session], startPoint: .top, endPoint: .bottom), in: Capsule())
+                .background(LinearGradient(colors: [Readable.fill(Paint.session).opacity(0.9), Readable.fill(Paint.session)], startPoint: .top, endPoint: .bottom), in: Capsule())
         case .keyHint:
             KeyHint("⌘N", onColour: false)
         case .practiceBar:
@@ -526,7 +529,7 @@ struct SignSwatch: View {
         case .monthMissed: Circle().strokeBorder(.white.opacity(0.8), lineWidth: 2).frame(width: 24, height: 24)
         case .readAloud: mark("speaker.wave.2.fill")
         case .howToNumber:
-            Text("1").font(.footnote.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(Paint.session, in: Circle())
+            Text("1").font(.footnote.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(Readable.fill(Paint.session), in: Circle())
         case .ifStuck: mark("wrench.adjustable.fill")
         case .menuBarMark: badge(.good)
         case .barDone: bar(.done)
@@ -545,7 +548,7 @@ struct SignSwatch: View {
         Image(systemName: health == .unknown ? "shield.lefthalf.filled" : (health == .good ? "checkmark.shield.fill" : "exclamationmark.shield.fill"))
             .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
             .frame(width: 34, height: 24)
-            .background(health == .unknown ? Color.white.opacity(0.14) : Paint.of(health).opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(health == .unknown ? Color.white.opacity(0.14) : Readable.fill(Paint.of(health)).opacity(0.9), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     /// One piece of the session's step bar, drawn like StepBarCard draws it.
@@ -566,7 +569,7 @@ struct SignSwatch: View {
     private func badge(_ health: Health) -> some View {
         Image(systemName: health.symbol).font(.caption.weight(.bold)).foregroundStyle(.white)
             .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(Capsule().fill(health == .good ? .white.opacity(0.18) : Paint.of(health)))
+            .background(Capsule().fill(health == .good ? Color.black.opacity(0.16) : Readable.fill(Paint.of(health))))
     }
 }
 
@@ -581,7 +584,7 @@ struct WhatsNewView: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text("Version \(entry.version)").font(.title3.weight(.bold)).partColor(Paint.photos)
                             Spacer()
-                            Text(entry.date).font(.subheadline).foregroundStyle(.secondary)
+                            Text(entry.date).font(.subheadline).foregroundStyle(.subtle)
                         }
                         Text(entry.summary).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
                         section("New", "sparkles", Paint.overview, entry.new)

@@ -38,10 +38,13 @@ struct CopiesView: View {
         .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-scrollend") ? .bottom : .top)
         .sheet(item: $showing) { CopyDetailView(copyID: $0.id) }
         .sheet(item: $adding) { CopyEditView(copy: $0, isNew: true) }
+        #if DEBUG
+        .onAppear { DebugSheet.open("add") { adding = BackupCopy(name: "", kind: .swapDisk, tool: .timeMachine, place: .home, updatedAt: store.now) } }
+        #endif
     }
 
     private func note(_ text: String, symbol: String) -> some View {
-        Label(text, systemImage: symbol).font(.footnote).foregroundStyle(.white.opacity(0.85))
+        Label(text, systemImage: symbol).font(.footnote).foregroundStyle(.white.opacity(0.92))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 4)
     }
@@ -61,7 +64,7 @@ struct CopiesView: View {
                 if i < copies.count - 1 { Divider().padding(.leading, 66) }
             }
             if copies.isEmpty {
-                Text("No copies yet. Add the first one below.").font(.subheadline).foregroundStyle(.secondary).padding(16)
+                Text("No copies yet. Add the first one below.").font(.subheadline).foregroundStyle(.subtle).padding(16)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,11 +99,11 @@ struct CopiesView: View {
                             if dated { proof }
                         }
                     }
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.footnote).foregroundStyle(.subtle).lineLimit(2).fixedSize(horizontal: false, vertical: true)   // 0.6.2: wraps instead of "Checked by the…"
                 }
                 Spacer(minLength: 6)
                 StatusPill(health, text: isBlind ? "Can't check" : status.text).fixedSize()
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.faint)
             }
             if let action = status.action, health != .good {
                 ActionLine(action, color: Paint.of(health)).font(.footnote).padding(.leading, 52)
@@ -189,7 +192,7 @@ struct MacSeesView: View {
                 IconTile("lock.open.fill", color: Paint.disks, size: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("One switch, once").font(.title3.weight(.bold)).partColor(Paint.disks)
-                    Text("Then the app reads Time Machine's own record and its dates become proof.").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Then the app reads Time Machine's own record and its dates become proof.").font(.subheadline).foregroundStyle(.subtle)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -205,14 +208,14 @@ struct MacSeesView: View {
             VStack(alignment: .leading, spacing: 4) {
                 if settingsFailed {
                     Label("System Settings did not open. Open it yourself: Privacy & Security, then Full Disk Access.", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Paint.of(.late))
+                        .partColor(Paint.of(.late))
                 } else {
                     Label { Text("Waiting for the switch: the app looks every few seconds.") } icon: { ProgressView().controlSize(.mini) }
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.subtle)
                         .accessibilityIdentifier("tm-waiting")
                 }
-                Text("If Settings opens on Privacy & Security, click Full Disk Access there.").foregroundStyle(.secondary)
-                Text("If macOS asks to Quit & Reopen, choose it: the app opens again by itself.").foregroundStyle(.secondary)
+                Text("If Settings opens on Privacy & Security, click Full Disk Access there.").foregroundStyle(.subtle)
+                Text("If macOS asks to Quit & Reopen, choose it: the app opens again by itself.").foregroundStyle(.subtle)
             }
             .font(.footnote)
             .fixedSize(horizontal: false, vertical: true)
@@ -236,7 +239,7 @@ struct MacSeesView: View {
                     IconTile("doc.text.fill", color: Paint.of(.clone), size: 36)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Clone note: last run failed").font(.headline)
-                        Text("Reported \(Rules.ageText(last, now: store.now).lowercased())").font(.footnote).foregroundStyle(.secondary)
+                        Text("Reported \(Rules.ageText(last, now: store.now).lowercased())").font(.footnote).foregroundStyle(.subtle)
                     }
                     Spacer(minLength: 0)
                     StatusPill(.soon, text: "Problem")
@@ -254,7 +257,7 @@ struct MacSeesView: View {
                     IconTile("doc.text.fill", color: Paint.of(.clone), size: 40)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("The clone note, once").font(.title3.weight(.bold)).partColor(Paint.of(.clone))
-                        Text("Carbon Copy Cloner then leaves a note after each clone, and the clone's date becomes proof.").font(.subheadline).foregroundStyle(.secondary)
+                        Text("Carbon Copy Cloner then leaves a note after each clone, and the clone's date becomes proof.").font(.subheadline).foregroundStyle(.subtle)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -266,7 +269,7 @@ struct MacSeesView: View {
                 clonerButton
                 Label { Text(probe.clonerNote == .empty ? "The note is there but holds no run yet." : "No note yet: the app looks every few seconds.") }
                     icon: { ProgressView().controlSize(.mini) }
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.subtle)
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).panel()
             .accessibilityIdentifier("ccc-setup")
@@ -285,14 +288,14 @@ struct MacSeesView: View {
                 .accessibilityIdentifier("disks-show-installer")
                 if installerMissing {
                     Label("The installer is not inside this copy of the app.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote).foregroundStyle(Paint.of(.late))
+                        .font(.footnote).partColor(Paint.of(.late))
                 }
             }
             MainButton("Open Carbon Copy Cloner", symbol: "doc.on.doc.fill", color: Paint.of(.clone), key: .cmd("k")) { clonerMissing = !probe.openCloner() }
                 .accessibilityIdentifier("disks-open-cloner")
             if clonerMissing {
                 Label("Carbon Copy Cloner is not in Applications on this Mac.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote).foregroundStyle(Paint.of(.late))
+                    .font(.footnote).partColor(Paint.of(.late))
             }
         }
     }
@@ -302,7 +305,7 @@ struct MacSeesView: View {
             IconTile(symbol, color: color, size: 36)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.weight(.semibold))
-                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                if let detail { Text(detail).font(.footnote).foregroundStyle(.subtle).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 0)
         }
@@ -323,7 +326,7 @@ struct SetupStep: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(n)").font(.footnote.weight(.bold)).foregroundStyle(.white)
-                .frame(width: 22, height: 22).background(color, in: Circle())
+                .frame(width: 22, height: 22).background(Readable.fill(color), in: Circle())
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
         }
@@ -360,7 +363,7 @@ struct CopyEditView: View {
                     Toggle("I know when the last backup was", isOn: $knowsDate)
                     if knowsDate { DatePicker("Date", selection: $date, in: ...store.now, displayedComponents: .date) }
                     if knowsDate, copy.evidence == .app, let d = copy.lastBackup, date <= d {
-                        Text("The app's own finding is newer, so it stays.").font(.footnote).foregroundStyle(.secondary)
+                        Text("The app's own finding is newer, so it stays.").font(.footnote).foregroundStyle(.subtle)
                     }
                 }
                 Section("The disk") {

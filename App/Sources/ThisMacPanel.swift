@@ -14,7 +14,7 @@ struct ThisMacPanel: View {
     var body: some View {
         Card("This Mac", symbol: "laptopcomputer", color: Paint.disks) {
             if report == nil {
-                Text("Open the app on the Mac once so it can check itself.").font(.footnote).foregroundStyle(.secondary)
+                Text("Open the app on the Mac once so it can check itself.").font(.footnote).foregroundStyle(.subtle)
             }
             fact("internaldrive.fill", "Mac's own disk", ssdText, id: "thismac-ssd")
             Divider().padding(.leading, 40)
@@ -70,14 +70,14 @@ struct ThisMacPanel: View {
                 Text(name).font(.subheadline)
                 if value != nil && checked {
                     Label("Checked by the app", systemImage: "checkmark.seal.fill")
-                        .labelStyle(CopyEvidenceLabel(color: Paint.disks)).font(.footnote).foregroundStyle(.secondary)
+                        .labelStyle(CopyEvidenceLabel(color: Paint.disks)).font(.footnote).foregroundStyle(.subtle)
                 }
             }
             Spacer(minLength: 6)
             if let value {
-                Text(value).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                Text(value).font(.subheadline).foregroundStyle(.subtle).multilineTextAlignment(.trailing)
             } else {
-                Label(missing, systemImage: "questionmark.circle.fill").font(.subheadline).foregroundStyle(Paint.of(Health.unknown))
+                Label(missing, systemImage: "questionmark.circle.fill").font(.subheadline).partColor(Paint.of(Health.unknown))
             }
         }
         .accessibilityElement(children: .combine)

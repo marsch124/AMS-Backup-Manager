@@ -81,7 +81,7 @@ struct RescueView: View {
                      "Say where the recovery sheets are kept, not what is on them.", id: "accounts") {
                     Label("Never write passwords or keys here.", systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Paint.of(Health.late))
+                        .partColor(Paint.of(Health.late))
                         .padding(.horizontal, 10).padding(.vertical, 7)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Paint.of(Health.late).opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -89,7 +89,7 @@ struct RescueView: View {
                 }
 
                 Label("Last changed \(dateText(rescue.updatedAt)) · check again after \(dateText(checkAgain))", systemImage: "calendar")
-                    .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+                    .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.92))
                     .frame(maxWidth: .infinity)
                     .padding(.top, 2)
                     .accessibilityIdentifier("rescue-dates")
@@ -151,7 +151,7 @@ struct RescueView: View {
 
                 section("Keys", "key.fill")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Write only WHERE it is, never the key itself.").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("Write only WHERE it is, never the key itself.").font(.footnote.weight(.semibold)).foregroundStyle(.subtle)
                     KeyPlacesList()
                 }
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -172,6 +172,12 @@ struct RescueView: View {
         }
         .sheet(isPresented: $editing) { RescueEditView() }
         .sheet(item: $guide) { RescueGuidePage(guide: $0) }
+        #if DEBUG
+        .onAppear {
+            DebugSheet.open("rescueedit") { editing = true }
+            for g in RescueGuide.allCases { DebugSheet.open("guide-\(g.rawValue)") { guide = g } }
+        }
+        #endif
     }
 
     private var partner: String { store.library.settings.partnerName.isEmpty ? "your partner" : store.library.settings.partnerName }
@@ -215,7 +221,7 @@ struct RescueView: View {
                     Text("A yearly letter for \(partner)").font(.subheadline.weight(.semibold))
                     Text(made.map { "Made \(dateText($0))" + (due ? " · time for this year's" : " · next one in December") }
                          ?? "Not made yet · a short printed letter: what, where, who to call")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.subtle)
                         .accessibilityIdentifier("rescue-letter-status")
                 }
             }
@@ -241,12 +247,12 @@ struct RescueView: View {
                     if let last {
                         let copy = store.library.copies.first { $0.id == last.copyID }?.name
                         Text("Last: \(dateText(last.date))" + (copy.map { " from \($0)" } ?? "") + (last.passed ? " · it came back" : " · it did not come back"))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(.subtle)
                             .accessibilityIdentifier("rescue-drill-last")
                         Label(last.compared ? "Checked by the app" : "Your word", systemImage: last.compared ? "checkmark.seal.fill" : "hand.raised.fill")
-                            .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                            .font(.caption.weight(.medium)).foregroundStyle(.subtle)
                     } else {
-                        Text("Not done yet.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Not done yet.").font(.footnote).foregroundStyle(.subtle)
                     }
                     Text(due ? "Due now." : "Next one by \(dateText(RescueRules.nextDrill(store.library) ?? store.now)).")
                         .font(.footnote.weight(.semibold)).partColor(Paint.restore)
@@ -302,7 +308,7 @@ struct RescueView: View {
 
     @ViewBuilder private func textOrPrompt(_ text: String, _ prompt: String) -> some View {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Text(prompt).font(.body).foregroundStyle(.secondary).italic()
+            Text(prompt).font(.body).foregroundStyle(.subtle).italic()
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             Text(text).font(.body).lineSpacing(2)
@@ -353,12 +359,12 @@ struct RescueEditView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { KeyedWord("Cancel", "esc") }
+                    Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.sheetDoneTint()
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("rescue-edit-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { save() } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("rescue-edit-save")
+                    Button { save() } label: { KeyedWord("Save", "⌘S") }.sheetDoneTint().keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("rescue-edit-save")
                 }
             }
         }

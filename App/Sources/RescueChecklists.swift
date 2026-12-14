@@ -112,10 +112,10 @@ struct GuideRow: View {
                 IconTile(guide.symbol, color: guide.color, size: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(guide.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                    Text(guide.hint).font(.footnote).foregroundStyle(.secondary)
+                    Text(guide.hint).font(.footnote).foregroundStyle(.subtle)
                 }
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.faint)
             }
             .contentShape(Rectangle())
         }
@@ -128,6 +128,7 @@ struct GuideRow: View {
 struct RescueGuidePage: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     var guide: RescueGuide
     @State private var ticked: Set<Int> = []
     // Ransomware
@@ -170,13 +171,13 @@ struct RescueGuidePage: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { KeyedWord(stores || guide == .retire ? "Cancel" : "Done", "esc") }
+                    Button { dismiss() } label: { KeyedWord(stores || guide == .retire ? "Cancel" : "Done", "esc") }.sheetDoneTint()
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("guide-close")
                 }
                 if stores {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button { save() } label: { KeyedWord("Save", "⌘S") }
+                        Button { save() } label: { KeyedWord("Save", "⌘S") }.sheetDoneTint()
                             .keyboardShortcut("s", modifiers: .command)
                             .disabled(guide == .ransomware ? unplugged == nil : cameBack == nil)
                             .accessibilityIdentifier("guide-save")
@@ -207,7 +208,7 @@ struct RescueGuidePage: View {
                         Image(systemName: ticked.contains(i) ? "checkmark.square.fill" : "square")
                             .imageScale(.large).partColor(guide.color)
                         Text(text).font(.subheadline)
-                            .foregroundStyle(ticked.contains(i) ? .secondary : .primary)
+                            .foregroundStyle(ticked.contains(i) ? Color.subtle : Color.primary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
@@ -218,7 +219,7 @@ struct RescueGuidePage: View {
                 .accessibilityIdentifier("guide-step-\(i)")
                 if i < guide.steps.count - 1 { Divider() }
             }
-            Text("Ticks are only for while this page is open.").font(.caption).foregroundStyle(.secondary).padding(.top, 6)
+            Text("Ticks are only for while this page is open.").font(.caption).foregroundStyle(.subtle).padding(.top, 6)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,7 +236,7 @@ struct RescueGuidePage: View {
                 .font(.footnote.weight(.medium)).foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("guide-filevault")
-            Text("Checked by the app").font(.caption).foregroundStyle(.white.opacity(0.8))
+            Text("Checked by the app").font(.caption).foregroundStyle(.white.opacity(0.92))
         }
     }
 
@@ -258,7 +259,7 @@ struct RescueGuidePage: View {
             ForEach(others) { c in
                 let s = Rules.status(of: c, now: store.now)
                 HStack(spacing: 8) {
-                    Image(systemName: c.evidence == .app ? "checkmark.seal.fill" : "hand.raised.fill").foregroundStyle(.secondary)
+                    Image(systemName: c.evidence == .app ? "checkmark.seal.fill" : "hand.raised.fill").foregroundStyle(.subtle)
                     Text(c.name).font(.subheadline)
                     Spacer(minLength: 4)
                     StatusPill(s.health, text: s.text)
@@ -267,7 +268,7 @@ struct RescueGuidePage: View {
             if others.isEmpty || !allFresh {
                 Text(others.isEmpty ? "There is no other copy. Keep this disk until there is one."
                                     : "Not every other copy is fresh. Make them fresh before this disk leaves.")
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Paint.of(Health.soon))
+                    .font(.footnote.weight(.semibold)).partColor(Paint.of(Health.soon))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("guide-retire-warning")
             }
@@ -282,15 +283,15 @@ struct RescueGuidePage: View {
             Card("Right now", symbol: "hand.raised.fill", color: guide.color) {
                 Text("At least one copy is unplugged right now.").font(.subheadline.weight(.semibold))
                 if let work = store.library.copies.first(where: { $0.kind == .swapDisk && $0.place == .work && $0.setUp }) {
-                    Text("\(work.name) is noted as at work: that is the unplugged one.").font(.footnote).foregroundStyle(.secondary)
+                    Text("\(work.name) is noted as at work: that is the unplugged one.").font(.footnote).foregroundStyle(.subtle)
                 }
-                Text("Your word: the app cannot see whether a disk is unplugged.").font(.footnote).foregroundStyle(.secondary)
+                Text("Your word: the app cannot see whether a disk is unplugged.").font(.footnote).foregroundStyle(.subtle)
                 choice($unplugged, id: "unplugged")
             }
         case .retire:
             Card("Retire", symbol: "externaldrive.fill.badge.minus", color: guide.color) {
                 Toggle("I erased the disk", isOn: $erased).accessibilityIdentifier("guide-erased")
-                Text("Your word: the app does not erase or look at the disk.").font(.footnote).foregroundStyle(.secondary)
+                Text("Your word: the app does not erase or look at the disk.").font(.footnote).foregroundStyle(.subtle)
             }
             MainButton("Retire this disk", symbol: "externaldrive.fill.badge.minus", color: guide.color, key: .cmdReturn) { askRetire = true }
                 .disabled(copyID == nil)
@@ -322,7 +323,7 @@ struct RescueGuidePage: View {
                 Text("Did the whole folder come back?").font(.subheadline.weight(.semibold)).padding(.top, 4)
                 choice($cameBack, id: "cameback")
                 Label("Your word: the app does not count the files itself.", systemImage: "hand.raised.fill")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.subtle)
             }
         default:
             EmptyView()
@@ -335,9 +336,9 @@ struct RescueGuidePage: View {
                 Button { value.wrappedValue = v } label: {
                     Text(v ? "Yes" : "No")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(value.wrappedValue == v ? .white : guide.color)
+                        .foregroundStyle(value.wrappedValue == v ? .white : Readable.text(guide.color, dark: scheme == .dark))
                         .frame(maxWidth: .infinity).padding(.vertical, 8)
-                        .background(value.wrappedValue == v ? AnyShapeStyle(guide.color) : AnyShapeStyle(guide.color.opacity(0.13)), in: Capsule())
+                        .background(value.wrappedValue == v ? AnyShapeStyle(Readable.fill(guide.color)) : AnyShapeStyle(guide.color.opacity(0.13)), in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

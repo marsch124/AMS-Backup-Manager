@@ -60,6 +60,14 @@ struct OverviewView: View {
             }
         }
         .sheet(item: $showing) { CopyDetailView(copyID: $0.id) }
+        #if DEBUG
+        .onAppear {
+            // The late copy if there is one: it shows the most signs.
+            let pick = { store.library.copies.first { health($0) == .late } ?? store.library.copies.first }
+            DebugSheet.open("copy") { showing = pick() }
+            DebugSheet.open("copyedit") { showing = pick() }
+        }
+        #endif
     }
 
     // MARK: The instrument
@@ -103,11 +111,11 @@ struct OverviewView: View {
                         .padding(.top, 2)
                 }
                 Spacer(minLength: 0)
-                if story.focus != nil { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.6).padding(.top, 8) }
+                if story.focus != nil { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.85).padding(.top, 8) }
             }
             .foregroundStyle(.white)
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(ready ? Paint.of(verdict.health).opacity(0.55) : .white.opacity(0.14), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(ready ? Readable.fill(Paint.of(verdict.health)).opacity(0.78) : .white.opacity(0.14), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1))
             .contentShape(Rectangle())
         }
@@ -166,16 +174,16 @@ struct OverviewView: View {
         let action = h == .good || blind(copy) ? nil : Rules.status(of: copy, now: store.now).action
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Image(systemName: Paint.symbol(copy)).font(.system(size: 17, weight: .semibold)).foregroundStyle(Paint.of(copy))
+                Image(systemName: Paint.symbol(copy)).font(.system(size: 17, weight: .semibold)).foregroundStyle(Readable.iconFill(Paint.of(copy)))
                     .frame(width: 30, height: 30).background(Circle().fill(.white.opacity(0.95)))
                 Spacer(minLength: 2)
                 Label(blind(copy) ? "Can't check" : AgeWords.line(copy, now: store.now), systemImage: h.symbol)
                     .font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(Capsule().fill(h == .good ? .white.opacity(0.18) : Paint.of(h)))
+                    .background(Capsule().fill(h == .good ? Color.black.opacity(0.16) : Readable.fill(Paint.of(h))))
             }
             Text(copy.name).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-            if let action { Text(action).font(.caption).opacity(0.9).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
+            if let action { Text(action).font(.caption.weight(.medium)).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
         }
         .foregroundStyle(.white)
         .padding(10).frame(maxWidth: .infinity, alignment: .topLeading)
@@ -192,17 +200,17 @@ struct OverviewView: View {
         let items = TodayStory.alsoWaiting(store.library, now: store.now)
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Also waiting for you").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                Text("Also waiting for you").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
                 ForEach(items) { item in
                     Button { if let s = item.opens { nav.go(s) } } label: {
                         HStack(spacing: 10) {
                             IconTile(item.symbol, color: item.color, size: 32)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.title).font(.subheadline.weight(.semibold))
-                                Text(item.detail).font(.footnote).opacity(0.85).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                                Text(item.detail).font(.footnote).opacity(0.92).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                             }
                             Spacer(minLength: 0)
-                            if item.opens != nil { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.6) }
+                            if item.opens != nil { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.85) }
                         }
                         .foregroundStyle(.white)
                         .contentShape(Rectangle())
@@ -231,7 +239,7 @@ struct OverviewView: View {
                 Label("Open the app on the Mac once so it can check the disks.", systemImage: "desktopcomputer")
             }
         }
-        .font(.footnote).foregroundStyle(.white.opacity(0.75))
+        .font(.footnote).foregroundStyle(.white.opacity(0.92))
         .frame(maxWidth: .infinity, alignment: .center)
     }
 }
@@ -320,7 +328,7 @@ struct CopyDetailView: View {
                             AgeDial(days: copy.setUp ? copy.lastBackup.map { store.now.timeIntervalSince($0) / 86_400 } : nil, limit: Double(limit.good),
                                     health: blind ? .unknown : status.health, big: words.big, unit: words.unit, size: 170)
                             Text(copy.setUp && copy.lastBackup != nil ? "since the last backup · may be up to \(limit.good) days" : "This copy has no backup date yet")
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(.subtle)
                             StatusPill(blind ? .unknown : status.health, text: blind ? "Can't check now" : status.health.word)
                             if let action = status.action { ActionLine(action, color: Paint.of(status.health == .unknown ? .unknown : status.health)) }
                         }
@@ -353,11 +361,16 @@ struct CopyDetailView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { KeyedWord("Done", "esc") }.keyboardShortcut(.cancelAction).tint(.white).fontWeight(.semibold).accessibilityIdentifier("copy-detail-done") }
+                ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { KeyedWord("Done", "esc") }.keyboardShortcut(.cancelAction).sheetDoneTint().fontWeight(.semibold).accessibilityIdentifier("copy-detail-done") }
             }
             .sheet(item: $editing) { CopyEditView(copy: $0, isNew: false) }
         }
-        .onAppear { store.practiced("copy") }
+        .onAppear {
+            store.practiced("copy")
+            #if DEBUG
+            DebugSheet.open("copyedit") { editing = store.library.copies.first { $0.id == copyID } }
+            #endif
+        }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 600)
         #endif

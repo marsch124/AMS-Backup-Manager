@@ -19,6 +19,7 @@ struct WordCheckRow: View {
         self.yes = yes; self.no = no; self.color = color
     }
 
+    @Environment(\.colorScheme) private var scheme
     private var check: WordCheck? { MacChecks.word(store.library, key) }
 
     var body: some View {
@@ -29,11 +30,11 @@ struct WordCheckRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 ForEach(hints, id: \.self) { line in
-                    Text(line).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(line).font(.footnote).foregroundStyle(.subtle).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(status(check, due: due)).font(.footnote)
                     .accessibilityIdentifier("word-\(key.rawValue)-status")
-                    .foregroundStyle(due && check != nil ? AnyShapeStyle(Paint.of(Health.soon)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(due && check != nil ? AnyShapeStyle(Readable.text(Paint.of(Health.soon), dark: scheme == .dark)) : AnyShapeStyle(.subtle))
             }
             Spacer(minLength: 6)
             HStack(spacing: 6) {
@@ -61,9 +62,9 @@ struct WordCheckRow: View {
             store.update { RescueRules.say(key, value, now: now, in: &$0) }
         } label: {
             Text(word).font(.footnote.weight(.semibold))
-                .foregroundStyle(chosen ? .white : color)
+                .foregroundStyle(chosen ? .white : Readable.text(color, dark: scheme == .dark))
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(chosen ? AnyShapeStyle(color) : AnyShapeStyle(color.opacity(0.14)), in: Capsule())
+                .background(chosen ? AnyShapeStyle(Readable.fill(color)) : AnyShapeStyle(color.opacity(0.14)), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

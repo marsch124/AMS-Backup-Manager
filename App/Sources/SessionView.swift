@@ -129,11 +129,11 @@ struct SessionView: View {
                     IconTile("sparkles", color: Paint.session, size: 34)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(String(y)) in backups").font(.subheadline.weight(.semibold))
-                        Text("Your year: sessions, tests, exports.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Your year: sessions, tests, exports.").font(.footnote).foregroundStyle(.subtle)
                     }
                     Spacer(minLength: 4)
                     KeyHint("⌘Y", onColour: false)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.subtle)
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading).panel(radius: 16)
                 .contentShape(Rectangle())
@@ -193,7 +193,7 @@ struct SessionView: View {
             .padding(.top, 14)
             Button { sheet = .skip } label: {
                 Label("Skip this month", systemImage: "forward.end").font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85)).padding(.vertical, 6).padding(.horizontal, 12)
+                    .foregroundStyle(.white.opacity(0.95)).padding(.vertical, 6).padding(.horizontal, 12)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -201,12 +201,12 @@ struct SessionView: View {
             .accessibilityIdentifier("session-skip")
         } rest: {
             skipCare
-            Text("The steps").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+            Text("The steps").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
                 .padding(.leading, 4)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 7), GridItem(.flexible(), spacing: 7)], spacing: 7) {
                 ForEach(Array(all.enumerated()), id: \.element.id) { i, step in
                     HStack(spacing: 8) {
-                        Text("\(i + 1)").font(.caption2.weight(.bold)).opacity(0.6).frame(width: 12)
+                        Text("\(i + 1)").font(.caption.weight(.bold)).opacity(0.85).frame(width: 14)
                         Image(systemName: step.symbol).font(.body.weight(.semibold)).frame(width: 24)
                         Text(step.title).font(.footnote.weight(.semibold))
                             .lineLimit(3).fixedSize(horizontal: false, vertical: true)
@@ -312,7 +312,7 @@ struct SessionView: View {
                 .keyboardShortcut("[", modifiers: .command)
                 .accessibilityLabel("Back a step: \(back.title)")
                 .accessibilityIdentifier("session-back")
-                Text("or swipe right").font(.footnote).foregroundStyle(.secondary)
+                Text("or swipe right").font(.footnote).foregroundStyle(.subtle)
             }
         }
     }
@@ -324,7 +324,7 @@ struct SessionView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Now").font(.footnote.weight(.semibold)).partColor(Paint.session)
                     Text(step.title).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                    Text(step.detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(step.detail).font(.subheadline).foregroundStyle(.subtle).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
@@ -357,7 +357,7 @@ struct SessionView: View {
             if next != nil || back != nil { Divider() }
             if let next {
                 Label("Then: \(next.title)", systemImage: "arrow.down")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.subtle)
             }
             if back != nil { HStack(spacing: 8) { backButton(back); Spacer(minLength: 0) } }
         }
@@ -375,7 +375,7 @@ struct SessionView: View {
             ForEach(Array(help.lines.enumerated()), id: \.offset) { i, line in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(i + 1)").font(.footnote.weight(.bold)).foregroundStyle(.white)
-                        .frame(width: 22, height: 22).background(Paint.session, in: Circle())
+                        .frame(width: 22, height: 22).background(Readable.fill(Paint.session), in: Circle())
                     Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
@@ -383,7 +383,7 @@ struct SessionView: View {
             if let stuck = help.ifStuck {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Image(systemName: "wrench.adjustable.fill").partColor(Paint.session).frame(width: 22)
-                    Text(stuck).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(stuck).font(.footnote).foregroundStyle(.subtle).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 2)
             }
@@ -410,7 +410,7 @@ struct SessionView: View {
                         .accessibilityIdentifier("session-finish-title")
                     Text(putOff.isEmpty ? "Finish the session and the app plans the next one."
                                         : "Do them now, or finish: what you put off waits on Today until the next session.")
-                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.subheadline).foregroundStyle(.subtle).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
@@ -446,7 +446,7 @@ struct SessionView: View {
     /// The steps already handled, small and quiet. A tap lets you change one.
     private func handledStrip(_ handled: [SessionStep], _ record: SessionRecord) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Handled · tap one to change it").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
+            Text("Handled · tap one to change it").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(handled) { step in
                     let later = record.later.contains(step.id)
@@ -511,14 +511,14 @@ struct SessionView: View {
                     if let url = Rules.paragonLink(text: Rules.sessionSummary(store.library, session: record, now: store.now)) { openURL(url) }
                 }
                 .accessibilityIdentifier("session-paragon-note")
-                if let practiceNote { Text(practiceNote).font(.footnote).foregroundStyle(.secondary) }
+                if let practiceNote { Text(practiceNote).font(.footnote).foregroundStyle(.subtle) }
             }
             if !putOff.isEmpty {
                 Card("Put off for later", symbol: "clock.fill", color: Paint.session) {
                     ForEach(putOff, id: \.self) { t in
                         Label(t, systemImage: "clock").font(.subheadline)
                     }
-                    Text("They wait on Today until you do them.").font(.footnote).foregroundStyle(.secondary)
+                    Text("They wait on Today until you do them.").font(.footnote).foregroundStyle(.subtle)
                 }
             }
             QuietButton("Do the session again", symbol: "arrow.clockwise", color: .white, onGlass: true, key: .cmd("r")) {
@@ -610,6 +610,7 @@ struct SessionView: View {
         guard all.count >= 3 else { return }
         if args.contains("-skipSheet") { DispatchQueue.main.async { sheet = .skip } }
         if args.contains("-yearReview") { DispatchQueue.main.async { sheet = .review } }
+        for s in ["restore", "photos", "tell", "skip", "review"] { DebugSheet.open(s) { sheet = SessionSheet(rawValue: s) } }
         if args.contains("-session-skipped") {
             let skip = SessionSkip(month: month, reason: "Away", at: store.now)
             store.update { $0.skips.append(skip) }
@@ -651,11 +652,11 @@ struct StepBarCard: View {
             .accessibilityHidden(true)
             Label(why, systemImage: "lightbulb.fill").font(.subheadline.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
-            if !note.isEmpty { Text(note).font(.footnote).opacity(0.85).fixedSize(horizontal: false, vertical: true) }
+            if !note.isEmpty { Text(note).font(.footnote).opacity(0.92).fixedSize(horizontal: false, vertical: true) }
         }
         .foregroundStyle(.white)
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Paint.session.opacity(0.55), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Readable.fill(Paint.session).opacity(0.78), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1))
     }
 
@@ -716,6 +717,7 @@ struct RestoreSheet: View {
     @State private var verdict: Bool?
     @State private var picking: Int?
     @State private var round = 0
+    @State private var needCopy = false
 
     var body: some View {
         NavigationStack {
@@ -732,7 +734,7 @@ struct RestoreSheet: View {
                     #if os(macOS)
                     Card("Compare on this Mac", symbol: "equal.circle.fill", color: Paint.restore) {
                         Text("Bring a file back from the copy to the Desktop. Then choose both files: the one on the Mac and the one that came back.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(.subtle)
                         HStack(spacing: 6) {
                             MainButton(original == nil ? "File on the Mac" : "Mac file chosen", symbol: "doc.fill", color: Paint.restore) { picking = 0 }
                             MainButton(restored == nil ? "File that came back" : "Returned file chosen", symbol: "doc.badge.arrow.up.fill", color: Paint.restore) { picking = 1 }
@@ -740,21 +742,32 @@ struct RestoreSheet: View {
                         if let verdict {
                             Label(verdict ? "The two files are the same. Proven." : "The two files differ. This copy needs a closer look.",
                                   systemImage: verdict ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Paint.of(verdict ? .good : .late))
+                                .font(.subheadline.weight(.semibold)).partColor(Paint.of(verdict ? .good : .late))
                                 .accessibilityIdentifier("restore-verdict")
                         }
                     }
                     #endif
                     Card("Or say how it went", symbol: "hand.raised.fill", color: Paint.settings) {
+                        // 0.6.2: the two buttons stay in full colour (they were faded to 45 %, white words at about 1.8 : 1).
+                        // Without a chosen copy a tap says why instead of doing nothing.
                         HStack(spacing: 6) {
-                            MainButton("It came back fine", symbol: "hand.thumbsup.fill", color: Paint.restore) { save(passed: true, compared: false) }
+                            MainButton("It came back fine", symbol: "hand.thumbsup.fill", color: Paint.restore) {
+                                if copyID == nil { needCopy = true } else { save(passed: true, compared: false) }
+                            }
                                 .accessibilityIdentifier("restore-fine")
-                            MainButton("It did not work", symbol: "hand.thumbsdown.fill", color: Paint.settings) { save(passed: false, compared: false) }
+                            MainButton("It did not work", symbol: "hand.thumbsdown.fill", color: Paint.settings) {
+                                if copyID == nil { needCopy = true } else { save(passed: false, compared: false) }
+                            }
                                 .accessibilityIdentifier("restore-failed")
                         }
-                        .disabled(copyID == nil).opacity(copyID == nil ? 0.45 : 1)
-                        Text(copyID == nil ? "Choose the copy first." : "Your word counts as amber, not green. Only a comparison on the Mac is proof.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                        if copyID == nil && needCopy {
+                            Label("Choose the copy first, at the top.", systemImage: "arrow.up.circle.fill")
+                                .font(.footnote.weight(.semibold)).partColor(Paint.of(.late))
+                                .accessibilityIdentifier("restore-need-copy")
+                        } else {
+                            Text(copyID == nil ? "Choose the copy first." : "Your word counts as amber, not green. Only a comparison on the Mac is proof.")
+                                .font(.footnote).foregroundStyle(.subtle)
+                        }
                     }
                 }
                 .pagePadding()
@@ -763,9 +776,9 @@ struct RestoreSheet: View {
             .sheetBackdrop()
             .navigationTitle("Bring one file back")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction) }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.sheetDoneTint().keyboardShortcut(.cancelAction) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { if let verdict { save(passed: verdict, compared: true) } } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command)
+                    Button { if let verdict { save(passed: verdict, compared: true) } } label: { KeyedWord("Save", "⌘S") }.sheetDoneTint().keyboardShortcut("s", modifiers: .command)
                         .disabled(verdict == nil || copyID == nil)
                 }
             }
@@ -898,7 +911,7 @@ struct TellSheet: View {
                     Card("Message to \(partner)", symbol: "message.fill", color: Paint.partner) {
                         if store.practice {
                             Label("Practice: the message says it was only practice.", systemImage: "graduationcap.fill")
-                                .font(.footnote.weight(.semibold)).foregroundStyle(Paint.practice)
+                                .font(.footnote.weight(.semibold)).partColor(Paint.practice)
                         }
                         TextEditor(text: $text)
                             .font(.body)
@@ -908,11 +921,11 @@ struct TellSheet: View {
                             .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityIdentifier("tell-text")
                         HStack {
-                            Text("Tap the words to change them.").font(.footnote).foregroundStyle(.secondary)
+                            Text("Tap the words to change them.").font(.footnote).foregroundStyle(.subtle)
                             Spacer()
                             if text != appWords {
                                 Button("Back to the app's words") { text = appWords }
-                                    .font(.footnote.weight(.semibold)).foregroundStyle(Paint.partner).buttonStyle(.plain)
+                                    .font(.footnote.weight(.semibold)).partColor(Paint.partner).buttonStyle(.plain)
                                     .accessibilityIdentifier("tell-reset")
                             }
                         }
@@ -931,7 +944,7 @@ struct TellSheet: View {
                     .buttonStyle(.plain)
                     if address.isEmpty {
                         Text("Add \(partner)'s number in Settings and one tap opens the ready message.")
-                            .font(.footnote).foregroundStyle(.white.opacity(0.85))
+                            .font(.footnote).foregroundStyle(.white.opacity(0.92))
                             .frame(maxWidth: .infinity)
                             .multilineTextAlignment(.center)
                     }
@@ -943,8 +956,8 @@ struct TellSheet: View {
             .onAppear { if !started { text = appWords; started = true } }
             .navigationTitle("Tell \(partner)")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction) }
-                ToolbarItem(placement: .confirmationAction) { Button { onSent(); dismiss() } label: { KeyedWord("Done", "⌘S") }.keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("tell-done") }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.sheetDoneTint().keyboardShortcut(.cancelAction) }
+                ToolbarItem(placement: .confirmationAction) { Button { onSent(); dismiss() } label: { KeyedWord("Done", "⌘S") }.sheetDoneTint().keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("tell-done") }
             }
         }
         #if os(macOS)

@@ -30,7 +30,8 @@ enum WidgetPaint {
     static func backdrop(dark: Bool) -> LinearGradient {
         let cols: [Color] = dark
             ? [Color(red: 0.10, green: 0.09, blue: 0.30), Color(red: 0.30, green: 0.13, blue: 0.45), Color(red: 0.55, green: 0.17, blue: 0.42)]
-            : [Color(red: 0.36, green: 0.42, blue: 0.98), Color(red: 0.62, green: 0.38, blue: 0.95), Color(red: 0.97, green: 0.45, blue: 0.62)]
+            // 0.6.2: the app's deeper day colours, so the white words read at 4.5 : 1 or better (were 2.4–3.0 : 1).
+            : [Color(red: 0.20, green: 0.26, blue: 0.78), Color(red: 0.40, green: 0.20, blue: 0.72), Color(red: 0.62, green: 0.16, blue: 0.42)]
         return LinearGradient(colors: cols, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
@@ -80,7 +81,7 @@ struct WidgetInstrument: View {
                 .frame(width: size * 0.76, height: size * 0.76)
             VStack(spacing: -size * 0.03) {
                 Text("\(fresh)").font(.system(size: size * 0.36, weight: .bold, design: .rounded))
-                Text("of \(snapshot.total)").font(.caption.weight(.semibold)).opacity(0.6)
+                Text("of \(snapshot.total)").font(.caption.weight(.semibold)).opacity(0.8)
             }
             .foregroundStyle(ink)
             .minimumScaleFactor(0.6)
@@ -115,7 +116,7 @@ struct BackupWidgetContent: View {
                     WidgetInstrument(snapshot: s, date: entry.date, size: 108)
                     VStack(spacing: 0) {
                         Text("copies fresh").font(.footnote.weight(.semibold))
-                        if s.isOld(on: entry.date) { Text(s.asOf()).font(.caption2).opacity(0.8) }
+                        if s.isOld(on: entry.date) { Text(s.asOf()).font(.caption2).opacity(0.92) }
                     }
                 }
                 .foregroundStyle(.white)
@@ -138,7 +139,7 @@ struct BackupWidgetContent: View {
                                 .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         }
                         if s.isOld(on: entry.date) {
-                            Label(s.asOf().capitalizedFirst, systemImage: "clock").font(.caption2).opacity(0.85)
+                            Label(s.asOf().capitalizedFirst, systemImage: "clock").font(.caption2).opacity(0.92)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,7 +153,7 @@ struct BackupWidgetContent: View {
         VStack(spacing: 6) {
             Image(systemName: "externaldrive.fill.badge.checkmark").font(.title)
             Text("Open the app once").font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
-            if family != .systemMedium { Text("to see your copies here").font(.caption2).opacity(0.85).multilineTextAlignment(.center) }
+            if family != .systemMedium { Text("to see your copies here").font(.caption2).opacity(0.92).multilineTextAlignment(.center) }
         }
         .foregroundStyle(.white)
     }
