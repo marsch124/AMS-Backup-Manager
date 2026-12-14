@@ -282,6 +282,16 @@ final class BackupCoreTests: XCTestCase {
         let latest = ClonerHistory.latestSuccess(runs)
         XCTAssertEqual(latest["MS CCC"], runs[0].date)
     }
+    // 0.5.1: the line at the end of a practice round
+    func testAfterPractice() {
+        var lib = Library.starter(now: date(2026, 12, 1))
+        lib.settings.sessionDay = 27; lib.settings.sessionHour = 17
+        XCTAssertEqual(Rules.afterPractice(lib, now: date(2026, 12, 14, 13)), .next(date(2026, 12, 27, 17)))
+        XCTAssertEqual(Rules.afterPractice(lib, now: date(2026, 12, 28, 9)), .openNow)
+        lib.sessions.append(SessionRecord(month: "2026-12", startedAt: date(2026, 12, 20), finishedAt: date(2026, 12, 20, 1)))
+        XCTAssertEqual(Rules.afterPractice(lib, now: date(2026, 12, 21)), .next(date(2027, 1, 27, 17)))
+        XCTAssertEqual(Rules.afterPractice(lib, now: date(2026, 12, 28)), .next(date(2027, 1, 27, 17)))
+    }
 }
 
 final class BoxHealthTests: XCTestCase {
@@ -337,4 +347,5 @@ final class BoxHealthTests: XCTestCase {
         let c = SynologyClient(config: SynologyConfig(host: "box.invalid", account: "reader"), password: { _ in nil })
         do { _ = try await c.readHealth(); XCTFail() } catch { XCTAssertEqual(error as? SynologyError, .noPassword) }
     }
+
 }

@@ -106,6 +106,7 @@ enum Guide {
             "Five things to try; each ticks itself when done.",
             "Tap a line to go to its page.",
             "End practice brings your own copies back, untouched.",
+            "Then a card says when your real next session is (or that it is open now).",
         ]),
         GuidePart(id: "keys", title: "Keys (Mac)", symbol: "keyboard.fill", colorName: "settings", picture: "guide-keys", lines: [
             "Every key shows in grey beside its button.",
@@ -156,6 +157,15 @@ enum Guide {
     ]
 
     static let whatsNew: [WhatsNewEntry] = [
+        WhatsNewEntry(
+            version: "0.5.1", date: "14 Dec 2026",
+            summary: "A practice round now ends with \"You're ready\" and your real next session.",
+            new: [
+                "After End practice a card \"You're ready\" says your own copies are back, when your next real session is (day, date and time), and that the reminder has a Practice button. Done (⌘↩ or esc) closes it.",
+                "If this month's session day has passed and the session is not finished, the card says it is open now and offers Start the session (⌘↩) or Later (esc).",
+            ],
+            changed: [],
+            fixed: []),
         WhatsNewEntry(
             version: "0.5", date: "14 Dec 2026",
             summary: "The practice round now finds you: once on first start, and in the monthly reminder.",

@@ -37,8 +37,12 @@ final class Store: ObservableObject {
         library = SampleData.practiceLibrary
     }
 
+    /// Set when a round ends: the card "You're ready" shows once, with the real next session (0.5.1).
+    @Published var practiceEnded = false
+
     func endPractice() {
         guard practice, let real = realLibrary else { return }
+        practiceEnded = true
         practice = false
         practiceDone = []
         library = real                       // exactly what was there before
@@ -72,6 +76,7 @@ final class Store: ObservableObject {
             library = args.contains("-empty") ? Library.starter(now: SampleData.now) : SampleData.library
             offerPractice = args.contains("-firstStart")
             #if DEBUG
+            if args.contains("-practiceEnded") { practiceEnded = true }   // picture of the "You're ready" card
             if args.contains("-practice") { DispatchQueue.main.async { self.startPractice(); self.practiced("copy"); self.practiced("rescue") } }
             #endif
             return

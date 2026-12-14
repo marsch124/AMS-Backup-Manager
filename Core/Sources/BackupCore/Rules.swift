@@ -223,6 +223,21 @@ public enum Rules {
         return now
     }
 
+    /// What the end of a practice round says about the real session (0.5.1).
+    public enum AfterPractice: Equatable, Sendable { case openNow, next(Date) }
+
+    /// This month's session day has come and it is not finished → open now; otherwise the next session not yet done.
+    public static func afterPractice(_ library: Library, now: Date) -> AfterPractice {
+        let day = library.settings.sessionDay, hour = library.settings.sessionHour
+        let next = nextSession(after: now, day: day, hour: hour)
+        let thisMonth = monthKey(now)
+        if monthKey(next) != thisMonth, !sessionDone(library, month: thisMonth) { return .openNow }
+        if sessionDone(library, month: monthKey(next)), let later = calendar.date(byAdding: .day, value: 1, to: next) {
+            return .next(nextSession(after: later, day: day, hour: hour))
+        }
+        return .next(next)
+    }
+
     /// Three reminders and then quiet: the day itself, 2 days later, 5 days later.
     public static func nudges(for session: Date) -> [Date] {
         [0, 2, 5].compactMap { calendar.date(byAdding: .day, value: $0, to: session) }

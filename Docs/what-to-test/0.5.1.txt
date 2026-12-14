@@ -1,0 +1,6 @@
+AMS Backup Manager 0.5.1: a practice round ends with "You're ready".
+
+1. Start a practice round (Settings, first row, or P on the Mac).
+2. Press End practice: a card "You're ready" says your copies are back and when your next real session is. Check the date matches Settings.
+3. Press Done (or esc on the Mac).
+Also from 0.5: the "New here?" card on first start, and the Practice button in the monthly reminder.

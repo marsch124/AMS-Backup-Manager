@@ -169,16 +169,62 @@ struct PracticeOffer: View {
         .frame(maxWidth: 420)
         .frame(maxWidth: .infinity)
         .presentationDetents([.medium])
-        .presentationBackground(Self.solid)
+        .presentationBackground(Self.solidBackground)
         .screenMark("practice-offer")
         // Seen once it shows, even if the app is quit with the card open.
         .onAppear { if !ProcessInfo.processInfo.arguments.contains("-sample") { UserDefaults.standard.set(true, forKey: Store.offeredKey) } }
     }
-    private static var solid: Color {
+    static var solidBackground: Color {
         #if os(iOS)
         Color(uiColor: .systemBackground)
         #else
         Color(nsColor: .windowBackgroundColor)
         #endif
+    }
+}
+
+/// After End practice: one calm line about the real next session (0.5.1).
+struct PracticeReady: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var nav: Nav
+    @Environment(\.dismiss) private var dismiss
+    private var line: String {
+        switch Rules.afterPractice(store.library, now: store.now) {
+        case .openNow: return "This month's session is open now."
+        case .next(let date):
+            return "Your next session is on \(date.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(date.formatted(.dateTime.hour().minute()))."
+        }
+    }
+    private var openNow: Bool { Rules.afterPractice(store.library, now: store.now) == .openNow }
+    var body: some View {
+        VStack(spacing: 14) {
+            IconTile("graduationcap.fill", color: Paint.practice, size: 56)
+            Text("You're ready").font(.title2.weight(.bold))
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Your own copies are back, exactly as they were.", systemImage: "arrow.uturn.backward.circle.fill")
+                Label(line, systemImage: "calendar.circle.fill").accessibilityIdentifier("ready-line")
+                Label("Forgot how? The reminder has a Practice button.", systemImage: "bell.circle.fill")
+            }
+            .font(.subheadline).symbolRenderingMode(.hierarchical)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if openNow {
+                MainButton("Start the session", symbol: "play.fill", color: Paint.session, key: .cmdReturn) {
+                    store.practiceEnded = false; dismiss(); nav.go(.session)
+                }
+                .accessibilityIdentifier("ready-session")
+                Button { store.practiceEnded = false; dismiss() } label: { KeyedWord("Later", "esc") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary).keyboardShortcut(.cancelAction)
+            } else {
+                MainButton("Done", symbol: "checkmark", color: Paint.practice, key: .cmdReturn) {
+                    store.practiceEnded = false; dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("ready-done")
+            }
+        }
+        .padding(22).frame(maxWidth: 420).frame(maxWidth: .infinity)
+        .presentationDetents([.medium])
+        .presentationBackground(PracticeOffer.solidBackground)
+        .screenMark("practice-ready")
     }
 }

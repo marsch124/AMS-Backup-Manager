@@ -55,6 +55,7 @@ final class BackupManagerUITests: XCTestCase {
         XCTAssertTrue(end.waitForExistence(timeout: 5), "End practice missing")
         end.tap()
         XCTAssertFalse(element(app, "practice-bar").waitForExistence(timeout: 2), "practice-bar still there")
+        XCTAssertTrue(element(app, "ready-line").waitForExistence(timeout: 5), "no \"You're ready\" card after End")
     }
 
     /// First start offers the practice round; "Not now" closes it. The reminder's Practice button starts a round.

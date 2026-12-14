@@ -203,6 +203,7 @@ struct RootView: View {
     var body: some View {
         content
             .sheet(isPresented: $store.offerPractice, onDismiss: { store.practiceOfferSeen() }) { PracticeOffer() }
+            .sheet(isPresented: $store.practiceEnded) { PracticeReady() }
     }
 
     @ViewBuilder private var content: some View {
