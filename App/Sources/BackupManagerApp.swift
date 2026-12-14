@@ -132,12 +132,25 @@ struct BackupManagerApp: App {
     @Environment(\.scenePhase) private var phase
     #if os(macOS)
     @StateObject private var probe = MacProbe()
+    @AppStorage(MenuBarMark.shownKey) private var menuBarMark = true
     #endif
 
-    init() { NoteHandler.shared.start() }
+    init() {
+        #if os(macOS) && DEBUG
+        // "-readSelfTest": run the 0.6 Mac readers inside the sandbox, print what they found, and quit. Reads only; nothing is saved.
+        if ProcessInfo.processInfo.arguments.contains("-readSelfTest") {
+            let t = Date()
+            print("SELFTEST ssd=\(String(describing: MacProbe.readSSD())) fileVault=\(String(describing: MacProbe.readFileVault())) backblaze=\(MacProbe.readBackblaze())")
+            let bytes = MacProbe.measurePhotos()
+            print("SELFTEST photosGB=\((bytes ?? 0) / 1_000_000_000) seconds=\(Int(Date().timeIntervalSince(t)))")
+            exit(0)
+        }
+        #endif
+        NoteHandler.shared.start()
+    }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 .environmentObject(store)
                 .environmentObject(nav)
@@ -178,6 +191,15 @@ struct BackupManagerApp: App {
         #if os(macOS)
         .defaultSize(width: 1040, height: 700)
         .windowStyle(.hiddenTitleBar)
+        #endif
+
+        #if os(macOS)
+        // 0.6: the menu bar mark; Settings › On this Mac can hide it.
+        MenuBarExtra(isInserted: $menuBarMark) {
+            MenuBarMenu(store: store, nav: nav)
+        } label: {
+            MenuBarLabel(store: store)
+        }
         #endif
     }
 }

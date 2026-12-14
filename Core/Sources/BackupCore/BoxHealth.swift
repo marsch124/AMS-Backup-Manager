@@ -33,7 +33,25 @@ public struct BoxHealth: Codable, Equatable, Sendable {
     public var disks: [BoxDisk]
     public var pool: PoolStatus
     public var readAt: Date
-    public init(disks: [BoxDisk], pool: PoolStatus, readAt: Date) { self.disks = disks; self.pool = pool; self.readAt = readAt }
+    // 0.6, read beside the health. nil = not read or not understood, never "fine". Unverified until a real box answers.
+    /// The shared folder Time Machine writes to, and its size limit.
+    public var timeMachineShare: BoxShareQuota?
+    /// true: the box says an update is waiting; false: it says it is up to date.
+    public var updateWaiting: Bool?
+    /// The waiting update's name, when the box says it.
+    public var updateVersion: String?
+    public init(disks: [BoxDisk], pool: PoolStatus, readAt: Date, timeMachineShare: BoxShareQuota? = nil, updateWaiting: Bool? = nil, updateVersion: String? = nil) {
+        self.disks = disks; self.pool = pool; self.readAt = readAt
+        self.timeMachineShare = timeMachineShare; self.updateWaiting = updateWaiting; self.updateVersion = updateVersion
+    }
+}
+
+/// A shared folder's size limit on the box (0.6). `limitBytes` nil: no limit is set (Time Machine may fill the whole box).
+public struct BoxShareQuota: Codable, Equatable, Sendable {
+    public var name: String
+    public var limitBytes: Int64?
+    public var usedBytes: Int64?
+    public init(name: String, limitBytes: Int64?, usedBytes: Int64? = nil) { self.name = name; self.limitBytes = limitBytes; self.usedBytes = usedBytes }
 }
 
 public enum BoxState: String, Codable, Sendable { case needsYou, watch, fine, cantTell }

@@ -312,6 +312,8 @@ public enum Rules {
             }
         }
         items += RescueRules.careItems(library, now: now)   // 0.6: yearly drill, December letter
+        // 0.6 Mac checks: silent stop, disks filling up, the Mac's own disk, FileVault, photos growth.
+        items += MacChecks.careItems(library, now: now)
         return items
     }
 

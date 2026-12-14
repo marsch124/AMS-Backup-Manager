@@ -126,6 +126,7 @@ targets:
         INFOPLIST_FILE: App/Config/Mac-Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_OBJC_BRIDGING_HEADER: App/Sources/Mac-Bridging-Header.h
       configs:
         Debug:
           CODE_SIGN_ENTITLEMENTS: App/Config/Mac-Local.entitlements

@@ -23,6 +23,7 @@ struct CopiesView: View {
                     adding = BackupCopy(name: "", kind: .swapDisk, tool: .timeMachine, place: .home, updatedAt: store.now)
                 }
                 .accessibilityIdentifier("disks-add")
+                ThisMacPanel()
                 #if os(macOS)
                 MacSeesView()
                 #else

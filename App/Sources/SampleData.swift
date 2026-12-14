@@ -13,13 +13,17 @@ enum SampleData {
         let box = BackupCopy(name: "Mirror box", kind: .mirrorBox, tool: .timeMachine, place: .home, volumeName: "Home Mirror",
                              lastBackup: ago(days: 0.09), evidence: .app, lastSeen: ago(days: 0.09), freeBytes: 5_200_000_000_000, boughtYear: 2027)
         let a = BackupCopy(name: "Swap disk A", kind: .swapDisk, tool: .timeMachine, place: .home, volumeName: "Swap A",
-                           lastBackup: ago(days: 18), evidence: .app, lastSeen: ago(days: 18), freeBytes: 1_900_000_000_000, boughtYear: 2024)
+                           lastBackup: ago(days: 18), evidence: .app, lastSeen: ago(days: 18), freeBytes: 560_000_000_000, boughtYear: 2024,
+                           totalBytes: 4_000_000_000_000)
         let b = BackupCopy(name: "Swap disk B", kind: .swapDisk, tool: .timeMachine, place: .work, volumeName: "Swap B",
-                           lastBackup: ago(days: 71), evidence: .told, lastSeen: ago(days: 71), freeBytes: 2_100_000_000_000, boughtYear: 2021)
+                           lastBackup: ago(days: 71), evidence: .told, lastSeen: ago(days: 71), freeBytes: 2_100_000_000_000, boughtYear: 2021,
+                           totalBytes: 4_000_000_000_000)
         let clone = BackupCopy(name: "Full clone of the Mac", kind: .clone, tool: .carbonCopyCloner, place: .home, volumeName: "Clone",
-                               cccTaskName: "Clone task", lastBackup: ago(days: 18), evidence: .app, lastSeen: ago(days: 18), freeBytes: 2_400_000_000_000, boughtYear: 2023)
+                               cccTaskName: "Clone task", lastBackup: ago(days: 18), evidence: .app, lastSeen: ago(days: 18), freeBytes: 2_400_000_000_000, boughtYear: 2023,
+                               totalBytes: 4_000_000_000_000)
+        // 0.6: Backblaze's own record read by the Mac, so the internet copy's date is checked by the app.
         let net = BackupCopy(name: "Internet copy", kind: .internet, tool: .backblaze, place: .internet,
-                             lastBackup: ago(days: 1), evidence: .told)
+                             lastBackup: ago(days: 0.15), evidence: .app)
         var lib = Library(copies: [box, a, b, clone, net])
         // 0.6: a year of sessions for the year strip and "2026 in backups", with one month skipped (January 2027, away).
         func day(_ y: Int, _ m: Int, _ d: Int) -> Date { Rules.calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 17, minute: 40))! }
@@ -42,7 +46,14 @@ enum SampleData {
         lib.rescue = Rescue(whereDisks: "Mirror box: hall cupboard. Swap disk at home: desk drawer, blue case. Swap disk at work: locker 12.",
                             whatToDo: "Do nothing in a hurry. The disks are safe as they are. Ask Sam to help set up a new Mac from the mirror box.",
                             whoToCall: "Sam Example, 070-000 00 00", accounts: "Apple account and internet backup: recovery sheets are in the grey folder.")
-        lib.macReport = MacReport(macName: "MacBook Pro", reportedAt: ago(days: 0.05), canReadTimeMachine: true, canReadCloner: true, systemVersion: "26.7", updateWaiting: "macOS 26.8")
+        lib.macReport = MacReport(macName: "MacBook Pro", reportedAt: ago(days: 0.05), canReadTimeMachine: true, canReadCloner: true, systemVersion: "26.7", updateWaiting: "macOS 26.8",
+                                 ssdUsedPercent: 2, ssdSparePercent: 100, ssdWarning: false, fileVaultOn: true,
+                                 backblazeLast: ago(days: 0.15), photosLibraryBytes: 412_000_000_000)
+        // About 40 GB of new photos a month: Swap disk A (560 GB free) is full in about 14 months.
+        lib.photoSizes = [SizeSample(date: ago(days: 91), bytes: 292_000_000_000), SizeSample(date: ago(days: 61), bytes: 332_000_000_000),
+                          SizeSample(date: ago(days: 31), bytes: 372_000_000_000), SizeSample(date: ago(days: 1), bytes: 412_000_000_000)]
+        lib.wordChecks = [WordCheck(id: WordCheck.Key.photosOriginals.rawValue, confirmedAt: ago(days: 101), answer: true),
+                          WordCheck(id: WordCheck.Key.macMiniUnique.rawValue, confirmedAt: ago(days: 40), answer: true)]
         rescueSamples(&lib, swapA: a.id)   // 0.6 Rescue: key places, a drill, the letter, your-word answers
         return lib
     }()
@@ -62,7 +73,7 @@ enum SampleData {
         ]
         lib.restoreTests.append(RestoreTest(date: ago(days: 95), copyID: swapA, passed: true, compared: false, folder: true))
         lib.letterMadeAt = ago(days: 101)
-        lib.wordChecks = [
+        lib.wordChecks += [
             WordCheck(id: WordCheck.Key.iPhoneBackup.rawValue, confirmedAt: ago(days: 6), answer: true),
             WordCheck(id: WordCheck.Key.oneUnplugged.rawValue, confirmedAt: ago(days: 12), answer: true),
             WordCheck(id: WordCheck.Key.twoStep.rawValue, confirmedAt: ago(days: 150), answer: true),

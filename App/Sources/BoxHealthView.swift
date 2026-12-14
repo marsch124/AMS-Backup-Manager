@@ -59,7 +59,9 @@ enum BoxWords {
     static func sample(now: Date) -> BoxHealth {
         BoxHealth(disks: [BoxDisk(name: "Drive 1", slot: "/dev/sata1", model: "Invented NAS 8TB", temperatureC: 34, health: .healthy),
                           BoxDisk(name: "Drive 2", slot: "/dev/sata2", model: "Invented NAS 8TB", temperatureC: 36, health: .healthy)],
-                  pool: .normal, readAt: now.addingTimeInterval(-3 * 3_600))
+                  pool: .normal, readAt: now.addingTimeInterval(-3 * 3_600),
+                  timeMachineShare: BoxShareQuota(name: "Time Machine", limitBytes: 6_000_000_000_000, usedBytes: 2_300_000_000_000),
+                  updateWaiting: false)
     }
 }
 
@@ -146,6 +148,7 @@ struct BoxHealthView: View {
                 ForEach(reading.disks) { diskTile($0) }
             }
             .accessibilityIdentifier("box-disks")
+            extras(reading)
         }
         boxPanel(settings)
     }
@@ -183,6 +186,30 @@ struct BoxHealthView: View {
                 .accessibilityIdentifier("box-read-age")
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// 0.6: the Time Machine folder's size limit and whether a box update waits. Read beside the health; not yet seen on a real box.
+    private func extras(_ r: BoxHealth) -> some View {
+        Card("Time Machine folder and updates", symbol: "slider.horizontal.3", color: Paint.box) {
+            FactRow(symbol: "folder.fill", color: Paint.box, name: "Time Machine folder limit", value: limitText(r.timeMachineShare))
+            FactRow(symbol: "arrow.down.circle.fill", color: Paint.box, name: "Box update", value: {
+                switch r.updateWaiting {
+                case .some(true): return r.updateVersion.map { "\($0) is waiting" } ?? "An update is waiting"
+                case .some(false): return "Up to date"
+                case .none: return "Not read yet"
+                }
+            }())
+            Label("Unverified until the box is here: the app has not seen a real box answer these yet.", systemImage: "questionmark.circle.fill")
+                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("box-extras")
+    }
+
+    private func limitText(_ q: BoxShareQuota?) -> String {
+        guard let q else { return "Not read yet" }
+        guard let limit = q.limitBytes else { return "No limit: it may fill the box" }
+        let used = q.usedBytes.map { "\(CopiesView.size($0)) used of " } ?? ""
+        return used + CopiesView.size(limit)
     }
 
     private var poolWords: String {

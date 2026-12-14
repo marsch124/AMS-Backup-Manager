@@ -213,6 +213,10 @@ struct SettingsView: View {
                     switchRow("speaker.wave.2.fill", "Read the steps aloud", id: "settings-read-aloud", \.readAloud)
                 }
 
+                #if os(macOS)
+                MacSettingsCard()
+                #endif
+
                 Card("Names", symbol: "person.2.fill", color: Paint.partner) {
                     Button { editing = true } label: {
                         FactRow(symbol: "person.fill", color: Paint.overview, name: "Your name", value: settings.ownerName.isEmpty ? "Not set" : settings.ownerName)
