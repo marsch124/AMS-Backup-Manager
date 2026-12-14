@@ -556,7 +556,7 @@ struct SignSwatch: View {
             case .done: shape.fill(.white)
             case .now: shape.fill(.white.opacity(0.5)).overlay(shape.strokeBorder(.white, lineWidth: 1.5))
             case .todo: shape.fill(.white.opacity(0.22))
-            case .later: shape.fill(.white.opacity(0.22)).overlay(shape.strokeBorder(.white, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+            case .later: shape.fill(.white.opacity(0.22)).overlay(Image(systemName: "clock.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white))
             }
         }
         .frame(width: 30, height: 10)

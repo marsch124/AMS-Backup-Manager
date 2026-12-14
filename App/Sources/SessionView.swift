@@ -628,7 +628,7 @@ struct SessionView: View {
 }
 
 /// 0.6.1: the session's card instead of a ring — the month, a count, one bar piece per step and why it is done.
-/// Done = solid white, put off = striped, the step at hand = half lit and outlined, still to do = faint.
+/// Done = solid white, put off = faint with a clock, the step at hand = half lit and outlined, still to do = faint.
 struct StepBarCard: View {
     var title: String
     var count: String
@@ -665,7 +665,7 @@ struct StepBarCard: View {
         case .done: shape.fill(.white)
         case .now: shape.fill(.white.opacity(0.5)).overlay(shape.strokeBorder(.white, lineWidth: 1.5))
         case .todo: shape.fill(.white.opacity(0.22))
-        case .later: shape.fill(.white.opacity(0.22)).overlay(shape.strokeBorder(.white, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+        case .later: shape.fill(.white.opacity(0.22)).overlay(Image(systemName: "clock.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white))
         }
     }
 }
