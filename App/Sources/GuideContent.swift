@@ -21,6 +21,7 @@ struct GuideSign: Identifiable {
         case home, work, internet
         case mainButton
         case keyHint, practiceBar, practiceTick
+        case monthDone, monthSkipped, monthOpen, monthMissed, readAloud, howToNumber, ifStuck, menuBarMark
     }
     let kind: Kind
     let name: String
@@ -68,6 +69,7 @@ enum Guide {
         GuidePart(id: "session", title: "Session", symbol: "checklist", colorName: "session", picture: "guide-session", lines: [
             "Once a month the session shows one step at a time.",
             "Each step says what to plug in or look at.",
+            "Under each step, How to do it lists every move in numbered lines; the wrench line says what to do if it does not work.",
             "One step brings a single file back and the Mac compares it.",
             "Later puts a step off; it then waits on the Today page.",
             "At the end one tap prepares a message to your partner.",
@@ -186,6 +188,16 @@ enum Guide {
             GuideSign(kind: .mainButton, name: "The full-colour capsule", meaning: "The main thing to do on this page."),
             GuideSign(kind: .keyHint, name: "A small grey key, like ⌘N", meaning: "Press it instead of clicking (Mac)."),
         ]),
+        GuideSignGroup(title: "Session", symbol: "checklist", colorName: "session", signs: [
+            GuideSign(kind: .monthDone, name: "A tick in the year strip", meaning: "That month's session is done."),
+            GuideSign(kind: .monthSkipped, name: "A skip sign", meaning: "That month was skipped; tap it for the reason."),
+            GuideSign(kind: .monthOpen, name: "A dashed ring", meaning: "This month's session is still open."),
+            GuideSign(kind: .monthMissed, name: "An empty ring", meaning: "That month was missed."),
+            GuideSign(kind: .readAloud, name: "Speaker", meaning: "The steps are read aloud."),
+            GuideSign(kind: .howToNumber, name: "A coral circle with a number", meaning: "One line of How to do it, in order."),
+            GuideSign(kind: .ifStuck, name: "Wrench", meaning: "What to do when a step does not work."),
+            GuideSign(kind: .menuBarMark, name: "The mark in the Mac's menu bar", meaning: "Your copies' health, same sign as the tiles."),
+        ]),
         GuideSignGroup(title: "Practice round", symbol: "graduationcap.fill", colorName: "practice", signs: [
             GuideSign(kind: .practiceBar, name: "The dark dashed bar with a cap", meaning: "You are practising; nothing is saved."),
             GuideSign(kind: .practiceTick, name: "A white tick in the bar", meaning: "You tried that one."),
@@ -197,6 +209,7 @@ enum Guide {
             version: "0.6", date: "14 Dec 2026",
             summary: "The Mac checks more by itself, the session is easier to live with, and Rescue is ready for a bad day.",
             new: [
+                "Session: Under each step a How to do it panel lists every move in numbered lines, with a wrench line for when it does not work; it shows in the practice round too (your wish from the iPad).",
                 "Mac checks: Plugging in a swap disk now updates its last-plugged-in date, free room and size at once, and Time Machine is read again straight away and 15 minutes later.",
                 "Mac checks: A Mac notice says a swap disk is plugged in and offers Open Time Machine settings; the app cannot start Time Machine itself.",
                 "Mac checks: Time Machine has gone quiet: the mirror box, or a plugged-in Time Machine disk, silent for more than 3 days shows a line on Today and one notice a day.",

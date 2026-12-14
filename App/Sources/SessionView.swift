@@ -314,6 +314,7 @@ struct SessionView: View {
         } rest: {
             if let step = current {
                 stepPanel(step, next: after)
+                howToPanel(step)
             } else {
                 finishPanel(record)
             }
@@ -374,6 +375,35 @@ struct SessionView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .panel()
+    }
+
+    /// "How to do it": a few numbered lines under the step (0.6, his wish from the iPad practice round). Shown in practice too.
+    private func howToPanel(_ step: SessionStep) -> some View {
+        let help = StepHelpRules.help(for: step, in: store.library)
+        return VStack(alignment: .leading, spacing: 10) {
+            Label("How to do it", systemImage: "list.number")
+                .font(.headline).partColor(Paint.session)
+            ForEach(Array(help.lines.enumerated()), id: \.offset) { i, line in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("\(i + 1)").font(.footnote.weight(.bold)).foregroundStyle(.white)
+                        .frame(width: 22, height: 22).background(Paint.session, in: Circle())
+                    Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+            }
+            if let stuck = help.ifStuck {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "wrench.adjustable.fill").partColor(Paint.session).frame(width: 22)
+                    Text(stuck).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("session-howto")
     }
 
     private func finishPanel(_ record: SessionRecord) -> some View {

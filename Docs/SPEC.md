@@ -84,6 +84,7 @@ Worst copy first: if any set-up copy is not Fresh the headline is Soon or Late a
 Status only, through iCloud Drive in the file `library.json`: copies, dates, places, restore results, sessions, rescue page text, settings, and what the Mac last found out. Never file names, never paths from a backup, never file contents. Two devices are merged per record: the newer change wins for copies; lists join by id; removed ids stay removed. A file from a newer format is never overwritten; a file that cannot be read is never overwritten.
 
 ## The session
+- **How to do it (0.6)**: under the current step a panel lists 3–6 numbered lines (coral circles) for that step, built by `StepHelpRules.help(step:in:)` from the step id and its copy (Time Machine disk, clone disk, mirror box, internet copy, restore, photos, swap, message), plus one wrench line for when it does not work. Shown in the practice round too. Older saved steps get help the same way.
 Monthly on day 27 at 17:00 (day 1 to 28 and the hour can be changed in Settings). Steps are built from the copies set up:
 1. Look at the mirror box (lights steady, Time Machine ran this week).
 2. Plug in the swap disk that is at home; wait for Time Machine.

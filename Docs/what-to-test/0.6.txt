@@ -15,3 +15,4 @@ Mac
 3. Menu bar: look for the health mark; switch it off in Settings, On this Mac.
 4. Photos: find Room for photos.
 5. Not here yet, so unproven: Backblaze, the mirror box limit and update.
+- Session: each step now has How to do it, numbered lines underneath (also in practice).

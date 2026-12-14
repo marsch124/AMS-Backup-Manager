@@ -519,6 +519,15 @@ struct SignSwatch: View {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 38, height: 22)
                 .background(Paint.practice, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        case .monthDone: mark("checkmark.circle.fill")
+        case .monthSkipped: mark("forward.end.circle.fill")
+        case .monthOpen: Circle().strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(width: 24, height: 24)
+        case .monthMissed: Circle().strokeBorder(.white.opacity(0.8), lineWidth: 2).frame(width: 24, height: 24)
+        case .readAloud: mark("speaker.wave.2.fill")
+        case .howToNumber:
+            Text("1").font(.footnote.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(Paint.session, in: Circle())
+        case .ifStuck: mark("wrench.adjustable.fill")
+        case .menuBarMark: badge(.good)
         }
     }
 
