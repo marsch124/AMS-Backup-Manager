@@ -215,6 +215,16 @@ enum Guide {
 
     static let whatsNew: [WhatsNewEntry] = [
         WhatsNewEntry(
+            version: "0.6.3", date: "14 Dec 2026",
+            summary: "Rescue has a new colour: navy ink instead of brown.",
+            new: [],
+            changed: [
+                "Rescue: its colour is now navy ink; before it was a brown that looked almost like the amber of Soon. Now amber only ever means Soon.",
+                "The printed rescue page has navy headings too (were brown).",
+                "How it works: the Rescue picture is new.",
+            ],
+            fixed: []),
+        WhatsNewEntry(
             version: "0.6.2", date: "14 Dec 2026",
             summary: "Every word is now easy to read, on iPhone and Mac, by day and by night.",
             new: [

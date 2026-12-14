@@ -1,4 +1,4 @@
-# AMS Backup Manager: specification, version 0.6.2 (14 Dec 2026)
+# AMS Backup Manager: specification, version 0.6.3 (14 Dec 2026)
 
 ## Purpose
 A read-only watcher and guide for one person's backups. It never copies, moves or removes anything on a disk. It looks at dates, tells plainly how fresh each copy is, walks through a monthly session, and prepares a message to a partner. One shared codebase for Mac and iPhone/iPad.
@@ -17,7 +17,7 @@ A read-only watcher and guide for one person's backups. It never copies, moves o
 - Every page sits on one colour backdrop (blue to violet to pink by day, deep indigo to plum by night), applied by the frame; pages never set their own background.
 - Text straight on the backdrop is white (headings) or white at 85 % (lines); never grey system text on the backdrop.
 - Content sits on panels (near white by day, deep violet by night, normal text colours) or glass tiles (see-through, white text).
-- Each part has its own colour for headings and icon tiles: Today blue, Session coral, Copies violet, Photos pink, Mirror box blue, Rescue brown, Settings slate, partner crimson, care purple, restore indigo. No teal anywhere.
+- Each part has its own colour for headings and icon tiles: Today blue, Session coral, Copies violet, Photos pink, Mirror box blue, Rescue navy ink, Settings slate, partner crimson, care purple, restore indigo. No teal anywhere.
 - Green, amber, red and grey mean health only.
 - One main button per page: a full-colour capsule. It is the main action, in its part's colour.
 - Apple text styles, SF Symbols, no emoji, no glow. Page content is capped at about 600 points and centred on the Mac.
@@ -118,7 +118,7 @@ Wording rule: never a bare "all safe". It says the number of fresh copies, then 
 ## The rescue page "If <name> is not here"
 Written for the person who opens it in a bad moment: calm, large, obvious.
 - Heading on the backdrop: a lifebuoy in a soft white circle, "If <name> is not here" (title, bold, white) and one kind line: "Everything you need is on this page. Take it one step at a time."
-- Four panels, body-size text, each with its own colour: Where the disks are (blue), What to do (violet), Who to call (crimson), Accounts and recovery sheets (brown). An empty part shows a grey italic prompt.
+- Four panels, body-size text, each with its own colour: Where the disks are (blue), What to do (violet), Who to call (crimson), Accounts and recovery sheets (navy ink). An empty part shows a grey italic prompt.
 - Who to call, on iPhone: when the text holds a phone number (found by Apple's data detector), a "Call <number>" capsule opens a `tel:` link. The Mac shows no Call button.
 - Accounts and recovery sheets always carries the red note "Never write passwords or keys here".
 - Under the panels, in white: "Last changed <date> · check again after <date + 6 months>".
@@ -331,3 +331,6 @@ Backblaze reading (not installed), the mirror box size limit and update (box not
 - StatusPill adds "Late · " only when the text does not already say late.
 - Restore sheet buttons stay full colour; a tap without a chosen copy explains itself.
 - DEBUG picture tools: `-sheet <name>` opens a sheet; the Mac self-shot also captures an attached sheet.
+
+## 0.6.3 — Rescue colour (14 Dec 2026)
+- `Paint.rescue` is navy ink (0.14, 0.28, 0.50); was brown (0.55, 0.38, 0.20), which by day read almost like amber "Soon" text. Printed rescue paper headings navy (0.12, 0.25, 0.45). Health colours (green, amber, red, grey) keep their one meaning each.

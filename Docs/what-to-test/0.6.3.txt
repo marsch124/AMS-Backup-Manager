@@ -1,0 +1,4 @@
+iPhone, iPad and Mac:
+- Rescue is now navy ink instead of brown. Check it by day and by night.
+- Amber now only means Soon anywhere in the app.
+- Make the rescue page as a PDF: its headings are navy.

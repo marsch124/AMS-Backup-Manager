@@ -58,10 +58,10 @@ enum Paper {
     }
 }
 
-// MARK: Paper parts (black on white, brown headings)
+// MARK: Paper parts (black on white, navy headings)
 
 private let ink = Color.black
-private let brown = Color(red: 0.45, green: 0.30, blue: 0.15)
+private let brown = Color(red: 0.12, green: 0.25, blue: 0.45)   // navy ink, as Rescue in the app (0.6.3)
 
 private struct PaperHeading: View {
     var text: String

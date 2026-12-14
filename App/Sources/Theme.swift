@@ -13,7 +13,7 @@ enum Paint {
     static let session = Color(red: 0.90, green: 0.36, blue: 0.16)    // coral
     static let disks = Color(red: 0.45, green: 0.36, blue: 0.84)      // violet
     static let photos = Color(red: 0.83, green: 0.26, blue: 0.52)     // pink
-    static let rescue = Color(red: 0.55, green: 0.38, blue: 0.20)     // brown
+    static let rescue = Color(red: 0.14, green: 0.28, blue: 0.50)     // navy ink (0.6.3; was brown, too close to amber "Soon")
     static let settings = Color(red: 0.33, green: 0.38, blue: 0.48)   // slate
     static let box = Color(red: 0.20, green: 0.47, blue: 0.95)        // the mirror box's blue
     static let care = Color(red: 0.62, green: 0.25, blue: 0.70)       // purple
