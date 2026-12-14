@@ -19,7 +19,7 @@ struct CopiesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 copiesPanel
-                MainButton("Add a copy", symbol: "plus", color: Paint.disks) {
+                MainButton("Add a copy", symbol: "plus", color: Paint.disks, key: .cmd("n")) {
                     adding = BackupCopy(name: "", kind: .swapDisk, tool: .timeMachine, place: .home, updatedAt: store.now)
                 }
                 .accessibilityIdentifier("disks-add")
@@ -51,8 +51,11 @@ struct CopiesView: View {
         let copies = store.library.copies
         return VStack(spacing: 0) {
             ForEach(Array(copies.enumerated()), id: \.element.id) { i, copy in
-                Button { showing = copy } label: { row(copy) }
+                Button { showing = copy } label: {
+                    row(copy).overlay(alignment: .bottomTrailing) { if i < 9 { KeyHint("\(i + 1)", onColour: false).padding(.trailing, 10).padding(.bottom, 5) } }
+                }
                     .buttonStyle(.plain)
+                    .key(i < 9 ? .plain(Character("\(i + 1)")) : nil)
                     .accessibilityIdentifier("disk-card-\(copy.kind.rawValue)")
                 if i < copies.count - 1 { Divider().padding(.leading, 66) }
             }
@@ -194,7 +197,7 @@ struct MacSeesView: View {
                 SetupStep(n: 2, text: "In the Full Disk Access list, switch on AMS Backup Manager.")
                 SetupStep(n: 3, text: "Come back: the app checks by itself.")
             }
-            MainButton("Open the switch", symbol: "lock.open.fill", color: Paint.disks) {
+            MainButton("Open the switch", symbol: "lock.open.fill", color: Paint.disks, key: .cmd("o")) {
                 settingsFailed = !probe.openPrivacySettings()
             }
             .accessibilityIdentifier("disks-open-privacy")
@@ -272,7 +275,7 @@ struct MacSeesView: View {
     private var clonerButton: some View {
         VStack(alignment: .leading, spacing: 6) {
             if probe.clonerNote == .missing || probe.clonerNote == .empty {
-                MainButton("Show the installer", symbol: "shippingbox.fill", color: Paint.of(.clone)) {
+                MainButton("Show the installer", symbol: "shippingbox.fill", color: Paint.of(.clone), key: .cmd("i")) {
                     if let url = Bundle.main.url(forResource: "Install Clone Note", withExtension: "command") {
                         installerMissing = false
                         NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -284,7 +287,7 @@ struct MacSeesView: View {
                         .font(.footnote).foregroundStyle(Paint.of(.late))
                 }
             }
-            MainButton("Open Carbon Copy Cloner", symbol: "doc.on.doc.fill", color: Paint.of(.clone)) { clonerMissing = !probe.openCloner() }
+            MainButton("Open Carbon Copy Cloner", symbol: "doc.on.doc.fill", color: Paint.of(.clone), key: .cmd("k")) { clonerMissing = !probe.openCloner() }
                 .accessibilityIdentifier("disks-open-cloner")
             if clonerMissing {
                 Label("Carbon Copy Cloner is not in Applications on this Mac.", systemImage: "exclamationmark.triangle.fill")
@@ -392,9 +395,9 @@ struct CopyEditView: View {
             .formStyle(.grouped)
             .navigationTitle(isNew ? "New copy" : copy.name)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("copy-cancel") }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction).accessibilityIdentifier("copy-cancel") }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(copy.name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("copy-save")
+                    Button { save() } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command).disabled(copy.name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("copy-save")
                 }
             }
             .confirmationDialog("Remove \(copy.name)? Only the app forgets it; the disk itself is not touched.", isPresented: $askRemove, titleVisibility: .visible) {

@@ -91,21 +91,25 @@ struct RescueView: View {
                         Label("Edit", systemImage: "pencil")
                             .font(.body.weight(.semibold)).foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 48)
+                            .overlay(alignment: .trailing) { KeyHint("⌘E").padding(.trailing, 12) }
                             .background(.white.opacity(0.24), in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut("e", modifiers: .command)
                     .accessibilityIdentifier("rescue-edit")
 
                     ShareLink(item: rescueText(store.library), subject: Text("If \(owner) is not here")) {
                         Label("Share or print", systemImage: "square.and.arrow.up")
                             .font(.body.weight(.semibold)).foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 48)
+                            .overlay(alignment: .trailing) { KeyHint("⌘P").padding(.trailing, 12) }
                             .background(LinearGradient(colors: [Paint.session.opacity(0.85), Paint.session], startPoint: .top, endPoint: .bottom), in: Capsule())
                             .shadow(color: .black.opacity(0.20), radius: 8, y: 4)
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut("p", modifiers: .command)
                     .accessibilityIdentifier("rescue-share")
                 }
                 .padding(.bottom, 8)
@@ -205,12 +209,12 @@ struct RescueEditView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button { dismiss() } label: { KeyedWord("Cancel", "esc") }
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("rescue-edit-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.accessibilityIdentifier("rescue-edit-save")
+                    Button { save() } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("rescue-edit-save")
                 }
             }
         }

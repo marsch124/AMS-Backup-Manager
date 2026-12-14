@@ -1,0 +1,12 @@
+AMS Backup Manager 0.3: keyboard shortcuts everywhere on the Mac, each shown in grey beside its button.
+
+On the Mac
+1. Side list: press ⌘1 to ⌘7; each page opens; the keys show in grey.
+2. Today: press 1 to 5 to open a copy's dial; esc closes it; ⌘E changes it; ⌘↩ starts the session.
+3. Session: ⌘↩ marks the step done, ⌘L puts it off.
+4. Copies: ⌘N adds a copy; in the sheet esc cancels and ⌘S saves.
+5. Settings: H, W and S open the three guide pages; esc goes back. How it works has a new part "Keys".
+6. Rescue: ⌘E edits, ⌘P shares or prints.
+
+Also: the clone note installer now shows the normal macOS password box (you have already installed it; nothing to do).
+iPhone and iPad: no change you can see; the keys also work with an iPad keyboard.

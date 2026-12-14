@@ -60,7 +60,7 @@ struct PhotosView: View {
         Text(sentence(status: status, last: last)).font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.9))
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .padding(.top, 3).padding(.horizontal, 8)
-        MainButton("Note an export", symbol: "plus", color: Paint.photos) { adding = true }
+        MainButton("Note an export", symbol: "plus", color: Paint.photos, key: .cmd("n")) { adding = true }
             .accessibilityIdentifier("photos-add")
             .frame(maxWidth: 320)
             .padding(.top, 18)

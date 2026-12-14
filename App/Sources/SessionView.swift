@@ -107,7 +107,7 @@ struct SessionView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(all.count) steps")
             heroWords("This month's session", "About 20 minutes, plus waiting for the disks.")
-            MainButton("Start session", symbol: "play.fill", color: Paint.session) {
+            MainButton("Start session", symbol: "play.fill", color: Paint.session, key: .cmdReturn) {
                 let r = newRecord(); store.update { $0.sessions.append(r) }
             }
             .accessibilityIdentifier("session-start")
@@ -202,9 +202,9 @@ struct SessionView: View {
                 Spacer(minLength: 0)
             }
             VStack(spacing: 8) {
-                MainButton(doneWord(step), symbol: doneSymbol(step), color: Paint.session) { act(step) }
+                MainButton(doneWord(step), symbol: doneSymbol(step), color: Paint.session, key: .cmdReturn) { act(step) }
                     .accessibilityIdentifier("session-done")
-                QuietButton("Later", symbol: "clock", color: Paint.session) { mark(step.id, done: false) }
+                QuietButton("Later", symbol: "clock", color: Paint.session, key: .cmd("l")) { mark(step.id, done: false) }
                     .accessibilityIdentifier("session-later")
             }
             if let next {
@@ -230,7 +230,7 @@ struct SessionView: View {
                 }
                 Spacer(minLength: 0)
             }
-            MainButton("Finish session", symbol: "flag.checkered", color: Paint.session) {
+            MainButton("Finish session", symbol: "flag.checkered", color: Paint.session, key: .cmdReturn) {
                 store.update { lib in
                     if let i = lib.sessions.lastIndex(where: { $0.month == month }) { lib.sessions[i].finishedAt = store.now }
                 }
@@ -291,7 +291,7 @@ struct SessionView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Session done")
             heroWords("Done for this month", "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(next.formatted(date: .omitted, time: .shortened)).")
-            MainButton("Put next in PARAGON", symbol: "tray.and.arrow.down.fill", color: Paint.paragon) {
+            MainButton("Put next in PARAGON", symbol: "tray.and.arrow.down.fill", color: Paint.paragon, key: .cmd("p")) {
                 if let url = Rules.paragonLink(text: Rules.paragonSessionText(next)) { openURL(url) }
             }
             .accessibilityIdentifier("session-paragon")
@@ -303,7 +303,7 @@ struct SessionView: View {
                 FactRow(symbol: "checkmark", color: Paint.session, name: "Steps done", value: "\(record.done.count) of \(record.done.count + record.later.count)")
                 FactRow(symbol: "message.fill", color: Paint.partner, name: "\(partner) told", value: record.annaTold ? "Yes" : "Not yet")
                 if !record.annaTold {
-                    QuietButton("Write the message to \(partner)", symbol: "message.fill", color: Paint.partner) { sheet = .tell }
+                    QuietButton("Write the message to \(partner)", symbol: "message.fill", color: Paint.partner, key: .cmd("t")) { sheet = .tell }
                         .accessibilityIdentifier("session-tell")
                 }
             }
@@ -315,7 +315,7 @@ struct SessionView: View {
                     Text("They wait on Today until you do them.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            QuietButton("Do the session again", symbol: "arrow.clockwise", color: .white, onGlass: true) {
+            QuietButton("Do the session again", symbol: "arrow.clockwise", color: .white, onGlass: true, key: .cmd("r")) {
                 let r = newRecord(); store.update { $0.sessions.append(r) }
             }
             .accessibilityIdentifier("session-again")
@@ -462,9 +462,10 @@ struct QuietButton: View {
     var symbol: String
     var color: Color
     var onGlass = false
+    var key: Key?
     var action: () -> Void
-    init(_ title: String, symbol: String, color: Color, onGlass: Bool = false, action: @escaping () -> Void) {
-        self.title = title; self.symbol = symbol; self.color = color; self.onGlass = onGlass; self.action = action
+    init(_ title: String, symbol: String, color: Color, onGlass: Bool = false, key: Key? = nil, action: @escaping () -> Void) {
+        self.title = title; self.symbol = symbol; self.color = color; self.onGlass = onGlass; self.key = key; self.action = action
     }
     var body: some View {
         Button(action: action) {
@@ -472,10 +473,12 @@ struct QuietButton: View {
                 if onGlass {
                     Label(title, systemImage: symbol).foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity)
+                        .overlay(alignment: .trailing) { if let key { KeyHint(key.label).padding(.trailing, 10) } }
                         .glass(radius: 22)
                 } else {
                     Label(title, systemImage: symbol).partColor(color)
                         .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity)
+                        .overlay(alignment: .trailing) { if let key { KeyHint(key.label, onColour: false).padding(.trailing, 10) } }
                         .background(Color.primary.opacity(0.07), in: Capsule())
                 }
             }
@@ -483,6 +486,7 @@ struct QuietButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .key(key)
     }
 }
 
@@ -545,9 +549,9 @@ struct RestoreSheet: View {
             .sheetBackdrop()
             .navigationTitle("Bring one file back")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { if let verdict { save(passed: verdict, compared: true) } }
+                    Button { if let verdict { save(passed: verdict, compared: true) } } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command)
                         .disabled(verdict == nil || copyID == nil)
                 }
             }
@@ -632,12 +636,12 @@ struct PhotoExportSheet: View {
             }
             .navigationTitle("Photo export")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button {
                         store.update { $0.photoExports.append(PhotoExport(date: date, itemCount: Int(count), copyID: copyID)) }
                         onSaved(); dismiss()
-                    }
+                    } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command)
                     .accessibilityIdentifier("photos-save")
                 }
             }
@@ -668,7 +672,7 @@ struct TellSheet: View {
                             .accessibilityIdentifier("tell-text")
                     }
                     if !address.isEmpty, let url = Self.messageURL(to: address, body: text) {
-                        MainButton("Open in Messages", symbol: "message.fill", color: Paint.partner) { openURL(url); onSent(); dismiss() }
+                        MainButton("Open in Messages", symbol: "message.fill", color: Paint.partner, key: .cmdReturn) { openURL(url); onSent(); dismiss() }
                             .accessibilityIdentifier("tell-open")
                     }
                     ShareLink(item: text) {
@@ -692,8 +696,8 @@ struct TellSheet: View {
             .sheetBackdrop()
             .navigationTitle("Tell \(partner)")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { onSent(); dismiss() }.accessibilityIdentifier("tell-done") }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction) }
+                ToolbarItem(placement: .confirmationAction) { Button { onSent(); dismiss() } label: { KeyedWord("Done", "⌘S") }.keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("tell-done") }
             }
         }
         #if os(macOS)

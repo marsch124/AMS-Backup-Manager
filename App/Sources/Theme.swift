@@ -167,14 +167,69 @@ struct StatusPill: View {
     }
 }
 
-/// The main button: always full colour, a symbol and a word.
+/// A keyboard shortcut and the grey sign that shows it. The keys work wherever there is a keyboard; the grey signs show on the Mac.
+struct Key {
+    let key: KeyEquivalent
+    let mods: EventModifiers
+    let label: String
+    static func cmd(_ c: Character) -> Key { Key(key: KeyEquivalent(c), mods: .command, label: "⌘" + String(c).uppercased()) }
+    static func plain(_ c: Character) -> Key { Key(key: KeyEquivalent(c), mods: [], label: String(c).uppercased()) }
+    static let cmdReturn = Key(key: .return, mods: .command, label: "⌘↩")
+    static var shown: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+}
+
+/// The grey sign for a key: pale on colour, grey on a white panel.
+struct KeyHint: View {
+    var label: String
+    var onColour = true
+    init(_ label: String, onColour: Bool = true) { self.label = label; self.onColour = onColour }
+    var body: some View {
+        if Key.shown {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(onColour ? Color.white.opacity(0.66) : Color.secondary)
+                .padding(.horizontal, 5).padding(.vertical, 1.5)
+                .background(onColour ? Color.white.opacity(0.14) : Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .fixedSize()
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A word with its key in grey, for Cancel / Save / Done.
+struct KeyedWord: View {
+    var word: String
+    var key: String
+    init(_ word: String, _ key: String) { self.word = word; self.key = key }
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(word)
+            if Key.shown { Text(key).font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func key(_ k: Key?) -> some View {
+        if let k { keyboardShortcut(k.key, modifiers: k.mods) } else { self }
+    }
+}
+
+/// The main button: always full colour, a symbol and a word; its key in grey at the right.
 struct MainButton: View {
     var title: String
     var symbol: String
     var color: Color
+    var key: Key?
     var action: () -> Void
-    init(_ title: String, symbol: String, color: Color, action: @escaping () -> Void) {
-        self.title = title; self.symbol = symbol; self.color = color; self.action = action
+    init(_ title: String, symbol: String, color: Color, key: Key? = nil, action: @escaping () -> Void) {
+        self.title = title; self.symbol = symbol; self.color = color; self.key = key; self.action = action
     }
     var body: some View {
         Button(action: action) {
@@ -183,11 +238,13 @@ struct MainButton: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
+                .overlay(alignment: .trailing) { if let key { KeyHint(key.label).padding(.trailing, 12) } }
                 .background(LinearGradient(colors: [color.opacity(0.85), color], startPoint: .top, endPoint: .bottom), in: Capsule())
                 .shadow(color: .black.opacity(0.20), radius: 8, y: 4)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .key(key)
     }
 }
 

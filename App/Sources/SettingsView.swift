@@ -66,6 +66,8 @@ private func hourText(_ h: Int) -> String { String(format: "%02d:00", h) }
 /// The three guide pages reached from Settings.
 enum GuidePage: String, Identifiable, Hashable {
     case how, new, signs
+    /// Plain letters: the Settings page has nothing to type into.
+    var key: Key { switch self { case .how: return .plain("h"); case .new: return .plain("w"); case .signs: return .plain("s") } }
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -106,7 +108,7 @@ struct SettingsView: View {
         if let open {
             VStack(alignment: .leading, spacing: 6) {
                 Button { self.open = nil } label: {
-                    Label("Settings", systemImage: "chevron.left")
+                    HStack(spacing: 6) { Label("Settings", systemImage: "chevron.left"); KeyHint("esc") }
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(.white.opacity(0.18), in: Capsule())
@@ -205,7 +207,7 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                MainButton("Change session and names", symbol: "pencil", color: Paint.session) { editing = true }
+                MainButton("Change session and names", symbol: "pencil", color: Paint.session, key: .cmd("e")) { editing = true }
                     .frame(maxWidth: 340)
                     .accessibilityIdentifier("settings-edit")
 
@@ -230,12 +232,14 @@ struct SettingsView: View {
                     Text(detail).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
+                KeyHint(page.key.label, onColour: false)
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .key(page.key)
     }
 }
 
@@ -279,12 +283,12 @@ struct SettingsEditView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button { dismiss() } label: { KeyedWord("Cancel", "esc") }
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("edit-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button { save() } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command)
                         .accessibilityIdentifier("edit-save")
                 }
             }
@@ -390,7 +394,7 @@ private struct PictureSheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button { dismiss() } label: { KeyedWord("Done", "esc") }
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("guide-picture-done")
                 }

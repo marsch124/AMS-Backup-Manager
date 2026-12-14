@@ -118,7 +118,7 @@ struct OverviewView: View {
                     .padding(.vertical, 11).frame(maxWidth: .infinity).glass(radius: 24)
                     .accessibilityIdentifier("overview-session-done")
             } else {
-                MainButton(running ? "Go on with the session" : "Start this month's session", symbol: "play.fill", color: Paint.session) { nav.go(.session) }
+                MainButton(running ? "Go on with the session" : "Start this month's session", symbol: "play.fill", color: Paint.session, key: .cmdReturn) { nav.go(.session) }
                     .accessibilityIdentifier("overview-start-session")
             }
         }
@@ -131,9 +131,13 @@ struct OverviewView: View {
     private func tiles(columns: Int, big: Bool) -> some View {
         let copies = store.library.copies
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: max(columns, 1)), spacing: 7) {
-            ForEach(copies) { copy in
-                Button { showing = copy } label: { tile(copy, big: big) }
+            ForEach(Array(copies.enumerated()), id: \.element.id) { i, copy in
+                Button { showing = copy } label: {
+                    tile(copy, big: big)
+                        .overlay(alignment: .topLeading) { if i < 9 { KeyHint("\(i + 1)").padding(7) } }
+                }
                     .buttonStyle(.plain)
+                    .key(i < 9 ? .plain(Character("\(i + 1)")) : nil)
                     .accessibilityIdentifier("copy-tile-\(copy.kind.rawValue)")
             }
         }
@@ -301,7 +305,7 @@ struct CopyDetailView: View {
                                 FactRow(symbol: "chart.pie.fill", color: Paint.of(copy), name: "Free space", value: CopiesView.size(copy.freeBytes))
                             }
                         }
-                        MainButton("Change this copy", symbol: "pencil", color: Paint.of(copy)) { editing = copy }
+                        MainButton("Change this copy", symbol: "pencil", color: Paint.of(copy), key: .cmd("e")) { editing = copy }
                             .accessibilityIdentifier("copy-detail-edit")
                     }
                     .pagePadding()
@@ -316,7 +320,7 @@ struct CopyDetailView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).tint(.white).fontWeight(.semibold).accessibilityIdentifier("copy-detail-done") }
+                ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { KeyedWord("Done", "esc") }.keyboardShortcut(.cancelAction).tint(.white).fontWeight(.semibold).accessibilityIdentifier("copy-detail-done") }
             }
             .sheet(item: $editing) { CopyEditView(copy: $0, isNew: false) }
         }

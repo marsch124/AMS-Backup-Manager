@@ -97,6 +97,16 @@ enum Guide {
             "It shows the headline, for example 4 of 5 copies fresh.",
             "Tap it to open the Today page.",
         ]),
+        GuidePart(id: "keys", title: "Keys (Mac)", symbol: "keyboard.fill", colorName: "settings", picture: "guide-keys", lines: [
+            "Every key shows in grey beside its button.",
+            "⌘1 to ⌘7 open the pages.",
+            "⌘↩ presses the page's main button.",
+            "1 to 5 open a copy on Today and on Copies.",
+            "⌘N adds, ⌘E edits, ⌘S saves, esc cancels or goes back.",
+            "Session: ⌘L later, ⌘P PARAGON, ⌘T message, ⌘R again.",
+            "Copies: ⌘O the switch, ⌘I the installer, ⌘K Carbon Copy Cloner.",
+            "Settings: H How it works, W What's new, S Signs.",
+        ]),
     ]
 
     static let signGroups: [GuideSignGroup] = [
@@ -131,6 +141,26 @@ enum Guide {
     ]
 
     static let whatsNew: [WhatsNewEntry] = [
+        WhatsNewEntry(
+            version: "0.3", date: "14 Dec 2026",
+            summary: "Keyboard shortcuts everywhere on the Mac, each shown in grey beside its button.",
+            new: [
+                "Pages: ⌘1 Today, ⌘2 Session, ⌘3 Copies, ⌘4 Photos, ⌘5 Mirror box, ⌘6 Rescue, ⌘7 Settings; the key shows in grey in the side list.",
+                "The main button of a page: ⌘↩ on Today and in the session (Start, Done, Finish).",
+                "Today and Copies: press 1 to 5 to open that copy; the number shows in grey on its tile or row.",
+                "Copies: ⌘N adds a copy, ⌘O opens the Full Disk Access switch, ⌘I shows the installer, ⌘K opens Carbon Copy Cloner.",
+                "Session: ⌘L puts a step off, ⌘P puts the next session in PARAGON, ⌘T writes the message, ⌘R does the session again.",
+                "Photos: ⌘N notes an export. Mirror box: ⌘K connects, ⌘R reads again. Rescue: ⌘E edits, ⌘P shares or prints.",
+                "Settings: ⌘E changes session and names; H opens How it works, W What's new, S Signs in this app.",
+                "Every Cancel shows esc and every Save shows ⌘S in grey; a copy's dial closes with esc, and ⌘E changes the copy.",
+                "How it works has a new part, Keys, with the whole list.",
+            ],
+            changed: [
+                "Installing the clone note: before a Terminal window that asked for the password without showing a cursor; now the normal macOS password box.",
+            ],
+            fixed: [
+                "Nothing was broken; Time Machine reading is now proven on the Mac after the Full Disk Access switch.",
+            ]),
         WhatsNewEntry(
             version: "0.2", date: "14 Dec 2026",
             summary: "A completely new look, fewer tabs, and more dates checked by the app itself.",

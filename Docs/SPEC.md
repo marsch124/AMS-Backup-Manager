@@ -193,3 +193,23 @@ Every copy is one row in one panel: icon in the copy's colour, name, place, the 
 
 ### Mac window size
 The page is laid out for a 1040 x 700 window. A larger window scales the whole page (side list included): scale = 1 + (min(width / 1040, height / 700) - 1) x 0.8, never below 1, never above 1.6. Maximised on a 16-inch MacBook Pro (1728 x 1079) that is about 1.43.
+
+
+### Keyboard shortcuts (0.3)
+Every shortcut works wherever there is a keyboard (Mac, iPad); the grey key sign beside the button shows on the Mac only (`KeyHint`: pale on colour, grey on a white panel). One key means one thing on a page.
+
+| Where | Key | Does |
+|---|---|---|
+| Everywhere | ⌘1 … ⌘7 | Today, Session, Copies, Photos, Mirror box, Rescue, Settings |
+| Any sheet | esc / ⌘S | Cancel (or Done, Back) / Save |
+| Today | ⌘↩ | Start or go on with the session |
+| Today, Copies | 1 … 9 | Open that copy |
+| A copy's dial | ⌘E / esc | Change this copy / close |
+| Copies | ⌘N, ⌘O, ⌘I, ⌘K | Add a copy, open the Full Disk Access switch, show the installer, open Carbon Copy Cloner |
+| Session | ⌘↩, ⌘L, ⌘P, ⌘T, ⌘R | Main button (Start, step done, Finish), Later, Put next in PARAGON, Write the message, Do the session again |
+| Photos | ⌘N | Note an export |
+| Mirror box | ⌘K, ⌘R | Connect the box, Read again |
+| Rescue | ⌘E, ⌘P | Edit, Share or print |
+| Settings | ⌘E, H, W, S | Change session and names, How it works, What's new, Signs in this app |
+
+The clone note installer (`Install Clone Note.command`) now asks through the normal macOS password box (`do shell script … with administrator privileges`); the path is passed as an argument, never pasted into the command.

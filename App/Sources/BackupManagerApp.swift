@@ -210,12 +210,13 @@ struct RootView: View {
     private var frame: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(Screen.sidebar) { s in
+                ForEach(Array(Screen.sidebar.enumerated()), id: \.element) { index, s in
                     Button { nav.go(s) } label: {
                         HStack(spacing: 9) {
                             IconTile(s.symbol, color: s.color, size: 28)
                             Text(s.title).font(.body.weight(nav.screen == s ? .semibold : .regular)).foregroundStyle(.white)
                             Spacer(minLength: 0)
+                            KeyHint("⌘\(index + 1)")
                         }
                         .padding(.horizontal, 8).padding(.vertical, 6)
                         .background(.white.opacity(nav.screen == s ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -223,6 +224,7 @@ struct RootView: View {
                     }
                     .buttonStyle(.plain)
                     .focusEffectDisabled()
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                     .accessibilityIdentifier("tab-\(s.rawValue)")
                 }
                 Spacer()

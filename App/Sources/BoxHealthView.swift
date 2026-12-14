@@ -123,7 +123,7 @@ struct BoxHealthView: View {
                 .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.9)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 3)
             #if os(macOS)
-            MainButton("Connect the box", symbol: "link", color: Paint.box) { connecting = true }
+            MainButton("Connect the box", symbol: "link", color: Paint.box, key: .cmd("k")) { connecting = true }
                 .frame(maxWidth: 340).padding(.top, 20)
                 .accessibilityIdentifier("box-connect")
             #else
@@ -227,7 +227,7 @@ struct BoxHealthView: View {
                     .accessibilityIdentifier("box-problem")
             }
             HStack(spacing: 10) {
-                MainButton(probe.boxBusy ? "Reading…" : "Read again", symbol: "arrow.clockwise", color: Paint.box) {
+                MainButton(probe.boxBusy ? "Reading…" : "Read again", symbol: "arrow.clockwise", color: Paint.box, key: .cmd("r")) {
                     if store.isSample { return }
                     Task { await probe.readBox() }
                 }
@@ -374,8 +374,8 @@ struct BoxConnectView: View {
         .scrollContentBackground(embedded ? .hidden : .automatic)
         .navigationTitle(isNew ? "Connect the box" : "The box")
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("box-cancel") }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!filled).accessibilityIdentifier("box-save") }
+            ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction).accessibilityIdentifier("box-cancel") }
+            ToolbarItem(placement: .confirmationAction) { Button { save() } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command).disabled(!filled).accessibilityIdentifier("box-save") }
         }
         .confirmationDialog("Remove the connection? The app forgets the box and its password on this Mac; the box itself is not touched.",
                             isPresented: $askRemove, titleVisibility: .visible) {
