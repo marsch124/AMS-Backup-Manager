@@ -120,6 +120,7 @@ struct CopyEditView: View {
     @State private var knowsDate = false
     @State private var date = Date()
     @State private var askRemove = false
+    @State private var linkAtStart: [String?] = []
 
     var body: some View {
         NavigationStack {
@@ -137,6 +138,9 @@ struct CopyEditView: View {
                     }
                     Toggle("I know when the last backup was", isOn: $knowsDate)
                     if knowsDate { DatePicker("Date", selection: $date, in: ...store.now, displayedComponents: .date) }
+                    if knowsDate, copy.evidence == .app, let d = copy.lastBackup, date <= d {
+                        Text("The app's own finding is newer, so it stays.").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Section("The disk") {
                     Picker("Bought in", selection: Binding(get: { copy.boughtYear ?? 0 }, set: { copy.boughtYear = $0 == 0 ? nil : $0 })) {
@@ -184,6 +188,7 @@ struct CopyEditView: View {
             }
             .onAppear {
                 if copy.evidence == .told, let d = copy.lastBackup { knowsDate = true; date = d } else { date = store.now }
+                linkAtStart = [copy.tmDestinationID, copy.cccTaskName]
             }
         }
         #if os(macOS)
@@ -193,6 +198,8 @@ struct CopyEditView: View {
 
     private func save() {
         copy.name = copy.name.trimmingCharacters(in: .whitespaces)
+        // Linked to another disk: the old disk's date must not stay as proof for the new one.
+        if linkAtStart != [copy.tmDestinationID, copy.cccTaskName], copy.evidence == .app { copy.lastBackup = nil; copy.evidence = .none }
         if knowsDate {
             // The app's own finding stays unless your date is newer.
             if copy.evidence != .app || date > (copy.lastBackup ?? .distantPast) { copy.lastBackup = date; copy.evidence = .told }

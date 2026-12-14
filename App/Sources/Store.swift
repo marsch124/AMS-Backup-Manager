@@ -11,6 +11,8 @@ final class Store: ObservableObject {
     let isSample: Bool
     private let fixedNow: Date?
     private var fileURL: URL?
+    /// false while the shared file is known to exist but has not been read: then nothing is written to it.
+    private var cloudReady = true
 
     var now: Date { fixedNow ?? Date() }
 
@@ -61,10 +63,22 @@ final class Store: ObservableObject {
         try? FileManager.default.startDownloadingUbiquitousItem(at: url)
         var theirs: Library?
         var failed = false
-        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: nil) { u in
-            guard let data = try? Data(contentsOf: u) else { return }
+        var unread = false
+        let fm = FileManager.default
+        // A file that is there (or still on its way down from iCloud) but could not be read must never be written over.
+        let placeholder = url.deletingLastPathComponent().appendingPathComponent("." + url.lastPathComponent + ".icloud")
+        let exists = fm.fileExists(atPath: url.path) || fm.fileExists(atPath: placeholder.path)
+        var coordError: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { u in
+            guard let data = try? Data(contentsOf: u) else { unread = exists; return }
             if let lib = try? Self.decoder.decode(Library.self, from: data) { theirs = lib } else { failed = true }
         }
+        if coordError != nil || unread {
+            // Not here yet: keep what this device has in memory, write nothing, try again at the next opening.
+            cloudReady = false
+            return
+        }
+        cloudReady = true
         if failed {
             // Never write over a file this build cannot read.
             saveProblem = "The shared file could not be read. Nothing is saved until this is fixed: update the app on all devices."
@@ -91,16 +105,18 @@ final class Store: ObservableObject {
 
     func save() {
         guard !isSample, saveProblem == nil else { return }
+        if !cloudReady { reload() }
         write()
     }
 
     private func write() {
-        guard let url = fileURL, let data = try? Self.encoder.encode(library) else { return }
+        guard let data = try? Self.encoder.encode(library) else { saveProblem = "Could not save: the data could not be written out."; return }
+        try? data.write(to: Self.localURL(), options: .atomic)
+        guard let url = fileURL, cloudReady else { return }
         var problem: String?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: nil) { u in
             do { try data.write(to: u, options: .atomic) } catch { problem = "Could not save: \(error.localizedDescription)" }
         }
-        try? data.write(to: Self.localURL(), options: .atomic)
         if let problem { saveProblem = problem }
     }
 }

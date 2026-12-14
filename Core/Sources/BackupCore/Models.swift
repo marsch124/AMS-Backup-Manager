@@ -113,8 +113,11 @@ public struct SessionRecord: Codable, Identifiable, Equatable, Sendable {
     /// Steps put off with "Later". They stay visible on the Overview.
     public var later: [String]
     public var annaTold: Bool
+    /// The steps as they were when the session started, so a swap in the middle does not change the list.
+    public var steps: [SessionStep]?
     public init(id: UUID = UUID(), month: String, startedAt: Date, finishedAt: Date? = nil, done: [String] = [],
-                later: [String] = [], annaTold: Bool = false) {
+                later: [String] = [], annaTold: Bool = false, steps: [SessionStep]? = nil) {
+        self.steps = steps
         self.id = id; self.month = month; self.startedAt = startedAt; self.finishedAt = finishedAt
         self.done = done; self.later = later; self.annaTold = annaTold
     }
@@ -140,10 +143,25 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var sessionDay: Int
     public var sessionHour: Int
     public var remindersOn: Bool
+    public var updatedAt: Date = .distantPast
     public init(ownerName: String = "Martin", partnerName: String = "Anna", partnerAddress: String = "",
                 sessionDay: Int = 27, sessionHour: Int = 17, remindersOn: Bool = true) {
         self.ownerName = ownerName; self.partnerName = partnerName; self.partnerAddress = partnerAddress
         self.sessionDay = sessionDay; self.sessionHour = sessionHour; self.remindersOn = remindersOn
+    }
+
+    private enum Keys: String, CodingKey { case ownerName, partnerName, partnerAddress, sessionDay, sessionHour, remindersOn, updatedAt }
+
+    /// Tolerant: a missing value reads as its default.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        ownerName = try c.decodeIfPresent(String.self, forKey: .ownerName) ?? "Martin"
+        partnerName = try c.decodeIfPresent(String.self, forKey: .partnerName) ?? "Anna"
+        partnerAddress = try c.decodeIfPresent(String.self, forKey: .partnerAddress) ?? ""
+        sessionDay = try c.decodeIfPresent(Int.self, forKey: .sessionDay) ?? 27
+        sessionHour = try c.decodeIfPresent(Int.self, forKey: .sessionHour) ?? 17
+        remindersOn = try c.decodeIfPresent(Bool.self, forKey: .remindersOn) ?? true
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
     }
 }
 
@@ -202,12 +220,16 @@ public struct Library: Codable, Equatable, Sendable {
 
     /// The plan agreed on 14 Dec 2026: five copies, none proven yet.
     public static func starter(now: Date = Date()) -> Library {
-        Library(copies: [
-            BackupCopy(name: "Mirror box", kind: .mirrorBox, tool: .timeMachine, place: .home, setUp: false, updatedAt: now),
-            BackupCopy(name: "Swap disk A", kind: .swapDisk, tool: .timeMachine, place: .home, updatedAt: now),
-            BackupCopy(name: "Swap disk B", kind: .swapDisk, tool: .timeMachine, place: .work, updatedAt: now),
-            BackupCopy(name: "Full clone of the Mac", kind: .clone, tool: .carbonCopyCloner, place: .home, updatedAt: now),
-            BackupCopy(name: "Internet copy", kind: .internet, tool: .backblaze, place: .internet, setUp: false, updatedAt: now),
+        // Fixed ids: every device starts with the SAME five copies, so joining two devices never doubles them.
+        func id(_ n: Int) -> UUID { UUID(uuidString: "A0000000-0000-4000-8000-00000000000\(n)")! }
+        let start = Date(timeIntervalSince1970: 0)
+        _ = now
+        return Library(copies: [
+            BackupCopy(id: id(1), name: "Mirror box", kind: .mirrorBox, tool: .timeMachine, place: .home, setUp: false, updatedAt: start),
+            BackupCopy(id: id(2), name: "Swap disk A", kind: .swapDisk, tool: .timeMachine, place: .home, updatedAt: start),
+            BackupCopy(id: id(3), name: "Swap disk B", kind: .swapDisk, tool: .timeMachine, place: .work, updatedAt: start),
+            BackupCopy(id: id(4), name: "Full clone of the Mac", kind: .clone, tool: .carbonCopyCloner, place: .home, updatedAt: start),
+            BackupCopy(id: id(5), name: "Internet copy", kind: .internet, tool: .backblaze, place: .internet, setUp: false, updatedAt: start),
         ])
     }
 }

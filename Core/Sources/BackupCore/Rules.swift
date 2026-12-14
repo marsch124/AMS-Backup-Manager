@@ -62,12 +62,15 @@ public struct CareItem: Identifiable, Equatable, Sendable {
     public var symbol: String
 }
 
-public struct SessionStep: Identifiable, Equatable, Sendable {
+public struct SessionStep: Identifiable, Equatable, Sendable, Codable {
     public var id: String
     public var title: String
     public var detail: String
     public var symbol: String
     public var copyID: UUID?
+    public init(id: String, title: String, detail: String, symbol: String, copyID: UUID?) {
+        self.id = id; self.title = title; self.detail = detail; self.symbol = symbol; self.copyID = copyID
+    }
 }
 
 public enum Rules {
@@ -119,16 +122,26 @@ public enum Rules {
         }
     }
 
-    public static func lastGoodRestore(_ library: Library) -> RestoreTest? {
-        library.restoreTests.filter { $0.passed }.max { $0.date < $1.date }
+    /// The newest test of all. Proof needs: it passed AND the Mac compared the two files itself.
+    public static func lastRestore(_ library: Library) -> RestoreTest? {
+        library.restoreTests.max { $0.date < $1.date }
     }
 
     public static func restoreStatus(_ library: Library, now: Date) -> CopyStatus {
-        guard let last = lastGoodRestore(library) else {
+        guard let last = lastRestore(library) else {
             return CopyStatus(health: .unknown, text: "Never tested", action: "Bring one file back in the next session. Until then nothing is proven.")
         }
+        let age = ageText(last.date, now: now)
+        // A newer failed test wipes out an older good one.
+        guard last.passed else {
+            return CopyStatus(health: .late, text: "Failed \(age.lowercased())", action: "The last file did not come back right. Test that copy again.")
+        }
         let h = Limits.restore.health(days: days(from: last.date, to: now))
-        return CopyStatus(health: h, text: ageText(last.date, now: now), action: h == .good ? nil : "Bring one file back in the next session.")
+        if !last.compared {
+            // Your word only: never green.
+            return CopyStatus(health: h == .late ? .late : .soon, text: age, action: "Your word only. Compare the two files on the Mac to prove it.")
+        }
+        return CopyStatus(health: h, text: age, action: h == .good ? nil : "Bring one file back in the next session.")
     }
 
     public static func photosStatus(_ library: Library, now: Date) -> CopyStatus {
@@ -176,6 +189,10 @@ public enum Rules {
         }
         if swapDisksTogether(library) {
             return Headline(health: .soon, title: title, subtitle: "Both swap disks are in one place", focus: nil)
+        }
+        // A date the app did not check itself is your word. The internet copy cannot be checked yet, so it is let through.
+        if let word = live.first(where: { $0.evidence != .app && $0.kind != .internet }) {
+            return Headline(health: .soon, title: title, subtitle: "Your word only: \(word.name)", focus: word.id)
         }
         return Headline(health: .good, title: "All \(total) copies are fresh and proven", subtitle: "Nothing to do", focus: nil)
     }
@@ -238,7 +255,7 @@ public enum Rules {
         }
         if let home = library.copies.first(where: { $0.kind == .swapDisk && $0.setUp && $0.place == .home }),
            library.copies.contains(where: { $0.kind == .swapDisk && $0.setUp && $0.id != home.id }) {
-            steps.append(SessionStep(id: "swap-\(home.id)", title: "Pack \(home.name) for work", detail: "Take it to work and bring the other one home.", symbol: "bag.fill", copyID: home.id))
+            steps.append(SessionStep(id: "swap", title: "Pack \(home.name) for work", detail: "Take it to work and bring the other one home.", symbol: "bag.fill", copyID: home.id))
         }
         steps.append(SessionStep(id: "tell", title: "Message to \(library.settings.partnerName)", detail: "One tap. It says what is safe and what was not checked.", symbol: "message.fill", copyID: nil))
         return steps
@@ -283,7 +300,7 @@ public enum Rules {
         var lines = ["Hi \(library.settings.partnerName), backup session done on \(f.string(from: now))."]
         lines.append("\(good.count) of \(library.copies.count) copies are fresh.")
         if rest.isEmpty {
-            lines.append(restoreStatus(library, now: now).health == .good ? "A file was brought back as a test, so it is proven." : "No restore test yet, so not proven.")
+            lines.append(restoreStatus(library, now: now).health == .good ? "A file was brought back and compared, so it is proven." : "No compared restore test yet, so not proven.")
         } else {
             lines.append("Not fresh: " + rest.map { "\($0.name) (\(status(of: $0, now: now).text.lowercased()))" }.joined(separator: ", ") + ".")
         }
@@ -312,23 +329,26 @@ public enum Rules {
     /// Per record: the newer `updatedAt` wins for copies; lists are joined by id; removed ids stay removed.
     public static func merge(_ a: Library, _ b: Library) -> Library {
         var out = a
-        out.removed = Array(Set(a.removed + b.removed))
-        var copies = Dictionary(uniqueKeysWithValues: a.copies.map { ($0.id, $0) })
+        // Stable order, so two reads of the same files always give the same result.
+        out.removed = a.removed + b.removed.filter { !a.removed.contains($0) }
+        var copies = Dictionary(a.copies.map { ($0.id, $0) }, uniquingKeysWith: { x, y in x.updatedAt >= y.updatedAt ? x : y })
         for c in b.copies { if let mine = copies[c.id] { if c.updatedAt > mine.updatedAt { copies[c.id] = c } } else { copies[c.id] = c } }
-        let order = a.copies.map(\.id) + b.copies.map(\.id).filter { id in !a.copies.contains { $0.id == id } }
+        var seen = Set<UUID>()
+        let order = (a.copies.map(\.id) + b.copies.map(\.id)).filter { seen.insert($0).inserted }
         out.copies = order.compactMap { copies[$0] }.filter { !out.removed.contains($0.id) }
         func join<T: Identifiable>(_ x: [T], _ y: [T]) -> [T] where T.ID == UUID {
             x + y.filter { item in !x.contains { $0.id == item.id } }
         }
         out.photoExports = join(a.photoExports, b.photoExports).filter { !out.removed.contains($0.id) }
         out.restoreTests = join(a.restoreTests, b.restoreTests).filter { !out.removed.contains($0.id) }
-        var sessions = Dictionary(uniqueKeysWithValues: a.sessions.map { ($0.id, $0) })
+        var sessions = Dictionary(a.sessions.map { ($0.id, $0) }, uniquingKeysWith: { x, _ in x })
         for s in b.sessions {
             if let mine = sessions[s.id] {
                 if (s.finishedAt != nil && mine.finishedAt == nil) || s.done.count + s.later.count > mine.done.count + mine.later.count { sessions[s.id] = s }
             } else { sessions[s.id] = s }
         }
-        out.sessions = sessions.values.sorted { $0.startedAt < $1.startedAt }
+        out.sessions = sessions.values.filter { !out.removed.contains($0.id) }.sorted { ($0.startedAt, $0.id.uuidString) < ($1.startedAt, $1.id.uuidString) }
+        if b.settings.updatedAt > a.settings.updatedAt { out.settings = b.settings }
         if b.rescue.updatedAt > a.rescue.updatedAt { out.rescue = b.rescue }
         if let rb = b.macReport, rb.reportedAt > (a.macReport?.reportedAt ?? .distantPast) { out.macReport = rb }
         return out

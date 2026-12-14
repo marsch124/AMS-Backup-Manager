@@ -81,3 +81,17 @@ A card shown only when something needs attention: an Apple update is waiting; bo
 ## Hardware recommendation
 - Mirror: Synology DS725+ with two 8 TB disks, Time Machine over Wi-Fi.
 - Internet copy: Backblaze, photos only if the originals are downloaded.
+
+## Evidence rules added after the second review (0.1)
+
+- The headline is green only when every copy that is set up is fresh, the newest restore test passed AND was compared by the Mac, the swap disks are in different places, and every date (except the internet copy's, which 0.1 cannot check) is "Checked by the app". A date that is only your word gives the amber line "Your word only: <copy>".
+- Restore test: the newest test counts. Failed = red. "It came back fine" without a comparison = amber at best. A comparison needs two truly different files of the same size above 0 bytes; one file chosen twice, or a link to itself, is refused.
+- "Done" on a session step never writes a date for a copy the Mac can check itself (linked to a Time Machine disk or a Cloner disk); for other copies it writes today's date as "You told us".
+- A running session keeps the step list it started with; the swap step is one step ("swap") and can be done once.
+- Dates from the Mac only move forwards. Linking a copy to another disk clears the old disk's date.
+- "Last plugged in" is written at most every 6 hours.
+- The shared file is never written while it exists but could not be read (still coming down from iCloud).
+- The five starter copies have fixed ids, so two devices that both start fresh end with five copies, not ten.
+- Settings carry a change date; the newer settings win between devices.
+- Reminders: if this month's session is already finished, the next reminders are next month's. They are planned again whenever a setting changes.
+- 0.1 cannot read Carbon Copy Cloner's history from inside Apple's sandbox: the clone's date is "You told us" and the app shows when the clone disk was last plugged in.

@@ -133,7 +133,35 @@ final class BackupCoreTests: XCTestCase {
         XCTAssertEqual(status(nil), .unknown)
         XCTAssertEqual(status(35.5), .good); XCTAssertEqual(status(36.5), .soon)
         XCTAssertEqual(status(46.5), .late)
-        XCTAssertEqual(status(1, passed: false), .unknown)
+        // A failed test is red, and a newer failed one wipes out an older good one.
+        XCTAssertEqual(status(1, passed: false), .late)
+        var lib = Library()
+        lib.restoreTests = [RestoreTest(date: ago(10), passed: true, compared: true), RestoreTest(date: ago(2), passed: false, compared: true)]
+        XCTAssertEqual(Rules.restoreStatus(lib, now: now0).health, .late)
+        // Your word without a comparison is never green.
+        lib.restoreTests = [RestoreTest(date: ago(1), passed: true, compared: false)]
+        XCTAssertEqual(Rules.restoreStatus(lib, now: now0).health, .soon)
+    }
+
+    func testStarterCopiesAreTheSameOnEveryDevice() {
+        let merged = Rules.merge(Library.starter(), Library.starter())
+        XCTAssertEqual(merged.copies.count, 5)
+    }
+
+    func testHeadlineNeedsTheAppsOwnEvidence() {
+        var lib = Library(copies: [BackupCopy(name: "A", kind: .clone, tool: .other, place: .home, lastBackup: ago(1), evidence: .told)])
+        lib.restoreTests = [RestoreTest(date: ago(1), passed: true, compared: true)]
+        XCTAssertEqual(Rules.headline(lib, now: now0).health, .soon)
+        lib.copies[0].evidence = .app
+        XCTAssertEqual(Rules.headline(lib, now: now0).health, .good)
+    }
+
+    func testNewerSettingsWin() {
+        var a = Library(), b = Library()
+        b.settings.sessionDay = 12; b.settings.updatedAt = now0
+        XCTAssertEqual(Rules.merge(a, b).settings.sessionDay, 12)
+        a.settings.sessionDay = 3; a.settings.updatedAt = now0.addingTimeInterval(60)
+        XCTAssertEqual(Rules.merge(a, b).settings.sessionDay, 3)
     }
     func testSwapDisksTogether() {
         XCTAssertFalse(Rules.swapDisksTogether(goodLibrary()))
@@ -152,7 +180,7 @@ final class BackupCoreTests: XCTestCase {
         XCTAssertFalse(ids.contains("plug-\(lib.copies[2].id)"))
         XCTAssertTrue(ids.contains("restore")); XCTAssertTrue(ids.contains("tell"))
         XCTAssertFalse(ids.contains("photos"))
-        XCTAssertTrue(ids.contains("swap-\(lib.copies[1].id)"))
+        XCTAssertTrue(ids.contains("swap"))
         lib.photoExports = []
         XCTAssertTrue(Rules.sessionSteps(lib, now: now0).map(\.id).contains("photos"))
     }

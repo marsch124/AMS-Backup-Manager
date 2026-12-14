@@ -103,6 +103,7 @@ struct BackupManagerApp: App {
                     #endif
                 }
                 .task { Reminders.plan(store: store) }
+                .onChange(of: store.library.settings) { _, _ in Reminders.plan(store: store) }
                 .onOpenURL { url in
                     if url.host == "session" { nav.screen = .session }
                 }

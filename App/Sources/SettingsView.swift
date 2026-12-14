@@ -79,7 +79,7 @@ struct SettingsView: View {
                             IconTile("bell.fill", color: Paint.care, size: 30)
                             Toggle("Reminders", isOn: Binding(
                                 get: { store.library.settings.remindersOn },
-                                set: { on in store.update { $0.settings.remindersOn = on } }))
+                                set: { on in store.update { $0.settings.remindersOn = on; $0.settings.updatedAt = store.now } }))
                                 .font(.subheadline)
                                 .accessibilityIdentifier("settings-reminders")
                         }
@@ -190,7 +190,7 @@ struct SettingsEditView: View {
     private func save() {
         var s = draft
         s.partnerAddress = s.partnerAddress.trimmingCharacters(in: .whitespaces)
-        store.update { $0.settings = s }
+        store.update { $0.settings = s; $0.settings.updatedAt = store.now }
         dismiss()
     }
 }

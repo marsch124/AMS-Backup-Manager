@@ -20,6 +20,11 @@ enum Reminders {
            now.timeIntervalSince(earlier) < 6 * 86_400, now > earlier {
             session = earlier
         }
+        // Done already this month (an early session)? Then the next reminders are next month's.
+        if Rules.sessionDone(store.library, month: Rules.monthKey(session)),
+           let later = Rules.calendar.date(byAdding: .day, value: 1, to: session) {
+            session = Rules.nextSession(after: later, day: settings.sessionDay, hour: settings.sessionHour)
+        }
         let lines = ["Backup session today. About 20 minutes plus waiting for the disks.",
                      "The backup session is still open. A calm moment today?",
                      "Last reminder this month: the backup session is still open."]

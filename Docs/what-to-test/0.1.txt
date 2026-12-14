@@ -1,0 +1,16 @@
+AMS Backup Manager 0.1 — first version. It only watches and guides; it never touches a disk.
+
+On the Mac (start here)
+1. Open the app. If Disks says "Time Machine's own record: Can't read", press Open Privacy settings, switch on Full Disk Access for AMS Backup Manager, open the app again.
+2. Disks: open Swap disk A, choose its Time Machine disk, Save. Its date should now say "Checked by the app". Do the same for Swap disk B.
+3. Plug in a disk, open its copy, choose it under "Plugged-in disk". "Last plugged in" appears.
+4. Session: Start session, go through the steps. At "Bring one file back" choose both files; it should say they are the same.
+5. Rescue: Edit, fill in the four boxes, Share or print.
+6. Settings: add Anna's number; the last session step then opens a ready message.
+
+On iPhone and iPad
+1. The same Overview appears a little after the Mac has run (iCloud).
+2. Overview: Put in PARAGON adds the next session to PARAGON's Inbox.
+3. Reminders: allow notifications; three come around the 27th, then quiet.
+
+Known limits: the clone's date is your word for now; the internet copy and the mirror box start as "Not set up".

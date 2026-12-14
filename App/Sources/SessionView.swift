@@ -15,7 +15,14 @@ struct SessionView: View {
 
     private var month: String { Rules.monthKey(store.now) }
     private var record: SessionRecord? { store.library.sessions.last { $0.month == month } }
-    private var steps: [SessionStep] { Rules.sessionSteps(store.library, now: store.now) }
+    /// A running session keeps the list it started with.
+    private var steps: [SessionStep] {
+        if let r = record, r.finishedAt == nil, let kept = r.steps { return kept }
+        return Rules.sessionSteps(store.library, now: store.now)
+    }
+    private func newRecord() -> SessionRecord {
+        SessionRecord(month: month, startedAt: store.now, steps: Rules.sessionSteps(store.library, now: store.now))
+    }
 
     var body: some View {
         ScrollView {
@@ -53,7 +60,7 @@ struct SessionView: View {
                 }
             }
             MainButton("Start session", symbol: "play.fill", color: Paint.session) {
-                store.update { $0.sessions.append(SessionRecord(month: month, startedAt: store.now)) }
+                let r = newRecord(); store.update { $0.sessions.append(r) }
             }
             .accessibilityIdentifier("session-start")
         }
@@ -122,7 +129,7 @@ struct SessionView: View {
                 }
                 .accessibilityIdentifier("session-paragon")
                 MainButton("Do it again", symbol: "arrow.clockwise", color: Paint.session) {
-                    store.update { $0.sessions.append(SessionRecord(month: month, startedAt: store.now)) }
+                    let r = newRecord(); store.update { $0.sessions.append(r) }
                 }
             }
         }
@@ -143,7 +150,7 @@ struct SessionView: View {
         case "photos": sheet = .photos
         case "tell": sheet = .tell
         default:
-            if step.id.hasPrefix("swap-") {
+            if step.id == "swap" {
                 // The disk at home goes to work, the other one comes home.
                 store.update { lib in
                     for i in lib.copies.indices where lib.copies[i].kind == .swapDisk && lib.copies[i].setUp {
@@ -157,9 +164,9 @@ struct SessionView: View {
                 #endif
                 store.update { lib in
                     guard let i = lib.copies.firstIndex(where: { $0.id == id }) else { return }
-                    let fresh = lib.copies[i].lastBackup.map { store.now.timeIntervalSince($0) < 86_400 } ?? false
-                    // The app's own finding always wins over a word from you.
-                    if !(fresh && lib.copies[i].evidence == .app) {
+                    // A copy the Mac can check itself gets its date from the Mac only. For the others "Done" is your word.
+                    let linked = lib.copies[i].tmDestinationID != nil || lib.copies[i].cccTaskName != nil
+                    if !linked && lib.copies[i].evidence != .app {
                         lib.copies[i].lastBackup = store.now
                         lib.copies[i].evidence = .told
                         lib.copies[i].updatedAt = store.now
@@ -190,6 +197,7 @@ struct RestoreSheet: View {
     @State private var restored: URL?
     @State private var verdict: Bool?
     @State private var picking: Int?
+    @State private var round = 0
 
     var body: some View {
         NavigationStack {
@@ -226,6 +234,9 @@ struct RestoreSheet: View {
                             MainButton("It did not work", symbol: "hand.thumbsdown.fill", color: Paint.of(.late)) { save(passed: false, compared: false) }
                                 .accessibilityIdentifier("restore-failed")
                         }
+                        .disabled(copyID == nil).opacity(copyID == nil ? 0.45 : 1)
+                        Text(copyID == nil ? "Choose the copy first." : "Your word counts as amber, not green. Only a comparison on the Mac is proof.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 .pagePadding()
@@ -235,7 +246,7 @@ struct RestoreSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { if let verdict { save(passed: verdict, compared: true) } }
-                        .disabled(verdict == nil)
+                        .disabled(verdict == nil || copyID == nil)
                 }
             }
             .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), allowedContentTypes: [.item]) { result in
@@ -254,10 +265,27 @@ struct RestoreSheet: View {
     private func compare() {
         guard let a = original, let b = restored else { return }
         verdict = nil
+        round += 1
+        let mine = round
         Task.detached {
-            let same = Self.hash(a) != nil && Self.hash(a) == Self.hash(b) && a.standardizedFileURL != b.standardizedFileURL
-            await MainActor.run { verdict = same }
+            let same = Self.reallyTwoEqualFiles(a, b)
+            // Only the newest comparison may answer.
+            await MainActor.run { if mine == round { verdict = same } }
         }
+    }
+
+    /// Same contents, but truly two files: not one file chosen twice, not a link to itself, not empty.
+    nonisolated static func reallyTwoEqualFiles(_ a: URL, _ b: URL) -> Bool {
+        let sa = a.startAccessingSecurityScopedResource(), sb = b.startAccessingSecurityScopedResource()
+        defer { if sa { a.stopAccessingSecurityScopedResource() }; if sb { b.stopAccessingSecurityScopedResource() } }
+        let ra = a.resolvingSymlinksInPath(), rb = b.resolvingSymlinksInPath()
+        guard ra.path != rb.path else { return false }
+        let keys: Set<URLResourceKey> = [.fileResourceIdentifierKey, .fileSizeKey]
+        guard let va = try? ra.resourceValues(forKeys: keys), let vb = try? rb.resourceValues(forKeys: keys),
+              let size = va.fileSize, size > 0, size == vb.fileSize else { return false }
+        if let ia = va.fileResourceIdentifier, let ib = vb.fileResourceIdentifier, ia.isEqual(ib) { return false }
+        guard let ha = hash(ra), let hb = hash(rb) else { return false }
+        return ha == hb
     }
 
     /// SHA-256 of a file, read in pieces so a big file does not fill the memory.

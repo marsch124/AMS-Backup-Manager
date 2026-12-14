@@ -49,14 +49,17 @@ final class MacProbe: ObservableObject {
 
     func refresh() {
         guard let store, !store.isSample else { return }
-        volumes = Self.readVolumes()
-        if let data = try? Data(contentsOf: URL(fileURLWithPath: Self.recordPath)), let list = TimeMachineRecord.destinations(from: data) {
-            destinations = list; canReadTimeMachine = true
-        } else {
-            destinations = []; canReadTimeMachine = false
-        }
         Task {
-            let text = await Task.detached { Self.clonerHistory() }.value
+            // All reading happens off the main thread: a slow disk must never freeze the window.
+            let found = await Task.detached { () -> ([PluggedDisk], [TMDestination]?, String?) in
+                let vols = Self.readVolumes()
+                let dests = (try? Data(contentsOf: URL(fileURLWithPath: Self.recordPath))).flatMap { TimeMachineRecord.destinations(from: $0) }
+                return (vols, dests, Self.clonerHistory())
+            }.value
+            volumes = found.0
+            destinations = found.1 ?? []
+            canReadTimeMachine = found.1 != nil
+            let text = found.2
             if let text {
                 let runs = ClonerHistory.runs(from: text)
                 clonerLatest = ClonerHistory.latestSuccess(runs)
@@ -79,14 +82,17 @@ final class MacProbe: ObservableObject {
         var lib = store.library
         for i in lib.copies.indices {
             var c = lib.copies[i]
-            if let uuid = c.volumeUUID, let v = volumes.first(where: { $0.id == uuid }) {
+            // "Last plugged in" moves at most every 6 hours, so the shared file is not rewritten all day.
+            if let uuid = c.volumeUUID, let v = volumes.first(where: { $0.id == uuid }),
+               now.timeIntervalSince(c.lastSeen ?? .distantPast) > 6 * 3_600 {
                 c.lastSeen = now; c.freeBytes = v.free ?? c.freeBytes; c.volumeName = v.name
             }
             if let id = c.tmDestinationID, let d = destinations.first(where: { $0.id == id }) {
-                if let snap = d.lastSnapshot, c.evidence == .app || snap >= (c.lastBackup ?? .distantPast) { c.lastBackup = snap; c.evidence = .app }
+                // Only forwards: a date never moves back, and the app's finding replaces your word once it is as new.
+                if let snap = d.lastSnapshot, snap > (c.lastBackup ?? .distantPast) || (snap == c.lastBackup && c.evidence != .app) { c.lastBackup = snap; c.evidence = .app }
                 if let free = d.bytesAvailable, c.volumeUUID == nil { c.freeBytes = free }
             }
-            if let disk = c.cccTaskName, let date = clonerLatest[disk], c.evidence == .app || date >= (c.lastBackup ?? .distantPast) {
+            if let disk = c.cccTaskName, let date = clonerLatest[disk], date > (c.lastBackup ?? .distantPast) || (date == c.lastBackup && c.evidence != .app) {
                 c.lastBackup = date; c.evidence = .app
             }
             if c != lib.copies[i] { c.updatedAt = now; lib.copies[i] = c }
