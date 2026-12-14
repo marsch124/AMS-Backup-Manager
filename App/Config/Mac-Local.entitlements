@@ -5,6 +5,6 @@
 	<key>com.apple.security.app-sandbox</key><true/>
 	<key>com.apple.security.network.client</key><true/>
 	<key>com.apple.security.files.user-selected.read-only</key><true/>
-	<key>com.apple.security.temporary-exception.files.absolute-path.read-only</key><array><string>/Library/Preferences/com.apple.TimeMachine.plist</string></array>
+	<key>com.apple.security.temporary-exception.files.absolute-path.read-only</key><array><string>/Library/Preferences/com.apple.TimeMachine.plist</string><string>/Library/Application Support/AMS Backup Manager/</string></array>
 </dict>
 </plist>

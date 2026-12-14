@@ -226,10 +226,13 @@ struct TodayStory {
         if !lib.copies.contains(where: { $0.setUp && $0.lastBackup != nil }) {
             return TodayStory(fresh: 0, total: total, title: "Let's set things up", sentence: "Tap a copy and tell the app about it. One at a time is fine.", focus: lib.copies.first?.id)
         }
-        if head.health == .good {
+        if head.health == .good && fresh == total {
             return TodayStory(fresh: fresh, total: total, title: "All fresh and proven", sentence: "Nothing to do today.", focus: nil)
         }
         let missing = total - fresh
+        if head.health == .good {
+            return TodayStory(fresh: fresh, total: total, title: "Nearly there", sentence: "The Mac cannot check one copy just now. Open the app on the Mac.", focus: nil)
+        }
         let title = missing == 0 ? "All copies are fresh" : (missing == 1 ? "Nearly there" : "\(missing) copies need you")
         if let focus {
             let s = Rules.status(of: focus, now: now)
@@ -291,7 +294,7 @@ struct CopyDetailView: View {
                             FactRow(symbol: Paint.symbol(copy), color: Paint.of(copy), name: "What it is", value: "\(copy.kind.word) · \(copy.tool.word)")
                             FactRow(symbol: copy.place == .home ? "house.fill" : (copy.place == .work ? "building.2.fill" : "globe"), color: Paint.of(copy), name: "Where it is", value: copy.place.word)
                             if copy.setUp {
-                                FactRow(symbol: copy.evidence == .app ? "checkmark.seal.fill" : "hand.raised.fill", color: Paint.of(copy), name: "Who says so", value: blind ? "Can't check now" : copy.evidence.word)
+                                FactRow(symbol: blind ? "questionmark" : (copy.evidence == .app ? "checkmark.seal.fill" : "hand.raised.fill"), color: blind ? Paint.of(.unknown) : Paint.of(copy), name: "Who says so", value: blind ? "Can't check now" : copy.evidence.word)
                             }
                             if copy.kind != .internet {
                                 FactRow(symbol: "cable.connector", color: Paint.of(copy), name: "Last plugged in", value: copy.lastSeen.map { Rules.ageText($0, now: store.now) } ?? "Not known")

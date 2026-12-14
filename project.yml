@@ -104,6 +104,12 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources
+      - path: Tools/ccc-after-run.sh
+        buildPhase: resources
+      - path: Tools/install-ccc-note.sh
+        buildPhase: resources
+      - path: "Tools/Install Clone Note.command"
+        buildPhase: resources
     dependencies:
       - package: BackupCore
     settings:

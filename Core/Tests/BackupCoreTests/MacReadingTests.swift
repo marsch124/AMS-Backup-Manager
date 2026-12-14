@@ -106,7 +106,15 @@ final class MacReadingTests: XCTestCase {
         XCTAssertEqual(Rules.boxWaiting(lib, now: now)?.title, "Keep an eye on the mirror box")
         lib.boxHealth = reading(at: ago(0.1))
         XCTAssertNil(Rules.boxWaiting(lib, now: now))
-        lib.boxHealth = reading(.failing, at: ago(8))                        // too old: can't tell, not shouted
-        XCTAssertNil(Rules.boxWaiting(lib, now: now))
+        lib.boxHealth = reading(.failing, at: ago(8))                        // too old: said plainly, never silent
+        XCTAssertEqual(Rules.boxWaiting(lib, now: now)?.title, "Can't read the mirror box")
+    }
+
+    func testWidgetNeverShowsFailedCloneAsFresh() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var c = WidgetSnapshot.Copy(key: "clone", setUp: true, lastBackup: now.addingTimeInterval(-86_400), goodDays: 35, soonDays: 45)
+        XCTAssertEqual(c.health(on: now), .good)
+        c.failed = true
+        XCTAssertEqual(c.health(on: now), .soon)
     }
 }

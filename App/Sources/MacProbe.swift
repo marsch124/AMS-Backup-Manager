@@ -44,9 +44,9 @@ final class MacProbe: ObservableObject {
 
     nonisolated static let recordPath = "/Library/Preferences/com.apple.TimeMachine.plist"
     nonisolated static let clonerTool = "/Applications/Carbon Copy Cloner.app/Contents/MacOS/ccc"
-    /// Inside the app's own container: the sandboxed app may always read it.
+    /// In a folder only an administrator can change; the app has a read-only pass for it.
     nonisolated static var clonerNoteURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(ClonerNote.fileName)
+        URL(fileURLWithPath: "/Library/Application Support/AMS Backup Manager").appendingPathComponent(ClonerNote.fileName)
     }
 
     func start(store: Store) {

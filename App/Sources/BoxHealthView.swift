@@ -383,6 +383,7 @@ struct BoxConnectView: View {
         }
         .onAppear(perform: load)
         .onChange(of: host) { _, _ in if loaded { pin = nil; offerPin = nil; result = nil } }
+        .onChange(of: port) { _, _ in if loaded { pin = nil; offerPin = nil; result = nil } }
     }
 
     /// Mac forms type from the right edge unless the field is boxed and left-aligned like this.
@@ -405,7 +406,7 @@ struct BoxConnectView: View {
         guard !loaded else { return }
         if let c = store.library.box?.config, c.isComplete {
             host = c.host; port = c.port; account = c.account; pin = c.pinnedCertificateSHA256
-            hasSaved = !store.isSample && SynologyKeychain.password(account: c.account) != nil
+            hasSaved = !store.isSample && SynologyKeychain.password(account: c.keychainKey) != nil
         }
         DispatchQueue.main.async { loaded = true }
     }
@@ -413,7 +414,7 @@ struct BoxConnectView: View {
     private func test() async {
         problem = nil; result = nil
         let typed = password
-        let acc = config.account
+        let acc = config.keychainKey
         let saved = typed.isEmpty ? SynologyKeychain.password(account: acc) : nil
         guard !typed.isEmpty || saved != nil else { result = (false, "Type the password first."); return }
         testing = true
@@ -433,11 +434,11 @@ struct BoxConnectView: View {
         problem = nil
         let c = config
         if !password.isEmpty {
-            guard SynologyKeychain.savePassword(password, account: c.account) else {
+            guard SynologyKeychain.savePassword(password, account: c.keychainKey) else {
                 problem = "The password could not be put in this Mac's Keychain, so nothing was saved."
                 return
             }
-        } else if SynologyKeychain.password(account: c.account) == nil {
+        } else if SynologyKeychain.password(account: c.keychainKey) == nil {
             problem = "Type the password: this Mac has none saved for \(c.account)."
             return
         }
@@ -447,7 +448,7 @@ struct BoxConnectView: View {
     }
 
     private func remove() {
-        if let old = store.library.box?.config.account, !old.isEmpty { SynologyKeychain.deletePassword(account: old) }
+        if let old = store.library.box?.config, !old.account.isEmpty { SynologyKeychain.deletePassword(account: old.keychainKey) }
         store.update { $0.box = BoxSettings(config: SynologyConfig(), updatedAt: store.now) }
         probe.boxProblem = nil
         dismiss()

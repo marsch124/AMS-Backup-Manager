@@ -309,7 +309,9 @@ public enum Rules {
             return CareItem(id: "box", title: "The mirror box needs you", detail: reason + " Open the Mirror box page.", symbol: "externaldrive.fill.badge.exclamationmark")
         case .watch:
             return CareItem(id: "box", title: "Keep an eye on the mirror box", detail: reason, symbol: "externaldrive.fill.badge.questionmark")
-        case .fine, .cantTell:
+        case .cantTell:
+            return CareItem(id: "box", title: "Can't read the mirror box", detail: reason + " Open the Mirror box page on the Mac.", symbol: "externaldrive.fill.badge.questionmark")
+        case .fine:
             return nil
         }
     }

@@ -12,6 +12,8 @@ public struct SynologyConfig: Codable, Equatable, Sendable {
     public init(host: String = "", port: Int = 5001, account: String = "", pinnedCertificateSHA256: String? = nil) {
         self.host = host; self.port = port; self.account = account; self.pinnedCertificateSHA256 = pinnedCertificateSHA256
     }
+    /// The password is kept for this account ON THIS BOX: a changed address or port never gets the old password.
+    public var keychainKey: String { "\(account)@\(host.trimmingCharacters(in: .whitespaces).lowercased()):\(port)" }
     public var isComplete: Bool { !host.trimmingCharacters(in: .whitespaces).isEmpty && !account.isEmpty }
 }
 
@@ -73,7 +75,7 @@ public struct SynologyClient: Sendable {
     /// The one call a screen needs.
     public func readHealth(now: Date = Date()) async throws -> BoxHealth {
         guard config.isComplete else { throw SynologyError.notConfigured }
-        guard let password = passwordProvider(config.account), !password.isEmpty else { throw SynologyError.noPassword }
+        guard let password = passwordProvider(config.keychainKey), !password.isEmpty else { throw SynologyError.noPassword }
         let session = Self.makeSession(pin: config.pinnedCertificateSHA256)
         defer { session.finishTasksAndInvalidate() }
         let sid = try await login(session, password: password)
@@ -92,7 +94,7 @@ public struct SynologyClient: Sendable {
     /// "Test connection": logs in and out, reads nothing.
     public func testConnection() async throws {
         guard config.isComplete else { throw SynologyError.notConfigured }
-        guard let password = passwordProvider(config.account), !password.isEmpty else { throw SynologyError.noPassword }
+        guard let password = passwordProvider(config.keychainKey), !password.isEmpty else { throw SynologyError.noPassword }
         let session = Self.makeSession(pin: config.pinnedCertificateSHA256)
         defer { session.finishTasksAndInvalidate() }
         let sid = try await login(session, password: password)

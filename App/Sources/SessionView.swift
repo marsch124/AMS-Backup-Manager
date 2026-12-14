@@ -253,7 +253,7 @@ struct SessionView: View {
                     Button { changing = step } label: {
                         HStack(spacing: 6) {
                             Image(systemName: later ? "clock.fill" : "checkmark.circle.fill")
-                                .foregroundStyle(later ? Paint.of(.soon) : .white)
+                                .foregroundStyle(.white.opacity(later ? 0.8 : 1))
                                 .brightness(later ? 0.12 : 0)
                             Text(step.title).lineLimit(1).truncationMode(.tail)
                             Spacer(minLength: 0)
@@ -308,7 +308,7 @@ struct SessionView: View {
                 }
             }
             if !putOff.isEmpty {
-                Card("Put off for later", symbol: "clock.fill", color: Paint.of(.soon)) {
+                Card("Put off for later", symbol: "clock.fill", color: Paint.session) {
                     ForEach(putOff, id: \.self) { t in
                         Label(t, systemImage: "clock").font(.subheadline)
                     }
@@ -413,7 +413,7 @@ struct SessionView: View {
 }
 
 /// The session's instrument: a white orb inside a ring with one segment per step.
-/// Done = solid white, put off = dotted amber, the step at hand = half lit, still to do = faint.
+/// Done = solid white, put off = dotted white, the step at hand = half lit, still to do = faint.
 struct SessionOrb<Content: View>: View {
 
     var marks: [StepMark]
@@ -440,7 +440,7 @@ struct SessionOrb<Content: View>: View {
                     case .later:
                         ZStack {
                             arc.stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                            arc.stroke(Paint.of(.soon), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [0.1, width * 1.6]))
+                            arc.stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [0.1, width * 1.6]))
                         }
                     }
                 }
@@ -529,9 +529,9 @@ struct RestoreSheet: View {
                     #endif
                     Card("Or say how it went", symbol: "hand.raised.fill", color: Paint.settings) {
                         HStack(spacing: 6) {
-                            MainButton("It came back fine", symbol: "hand.thumbsup.fill", color: Paint.of(.good)) { save(passed: true, compared: false) }
+                            MainButton("It came back fine", symbol: "hand.thumbsup.fill", color: Paint.restore) { save(passed: true, compared: false) }
                                 .accessibilityIdentifier("restore-fine")
-                            MainButton("It did not work", symbol: "hand.thumbsdown.fill", color: Paint.of(.late)) { save(passed: false, compared: false) }
+                            MainButton("It did not work", symbol: "hand.thumbsdown.fill", color: Paint.settings) { save(passed: false, compared: false) }
                                 .accessibilityIdentifier("restore-failed")
                         }
                         .disabled(copyID == nil).opacity(copyID == nil ? 0.45 : 1)

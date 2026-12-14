@@ -14,14 +14,17 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         public var lastBackup: Date?
         public var goodDays: Int
         public var soonDays: Int
-        public init(key: String, setUp: Bool, lastBackup: Date?, goodDays: Int, soonDays: Int) {
-            self.key = key; self.setUp = setUp; self.lastBackup = lastBackup; self.goodDays = goodDays; self.soonDays = soonDays
+        /// true: the newest run of this copy reported a problem. It can then never count as fresh.
+        public var failed: Bool?
+        public init(key: String, setUp: Bool, lastBackup: Date?, goodDays: Int, soonDays: Int, failed: Bool = false) {
+            self.key = key; self.setUp = setUp; self.lastBackup = lastBackup; self.goodDays = goodDays; self.soonDays = soonDays; self.failed = failed
         }
 
         /// Not set up or no date: not known. Otherwise the same day count and limits as the Today page.
         public func health(on date: Date) -> Health {
             guard setUp, let lastBackup else { return .unknown }
-            return Limits(good: goodDays, soon: soonDays).health(days: Rules.days(from: lastBackup, to: date))
+            let h = Limits(good: goodDays, soon: soonDays).health(days: Rules.days(from: lastBackup, to: date))
+            return failed == true && h == .good ? .soon : h
         }
 
         /// The moments after `date` when this copy turns amber and then red.
@@ -53,15 +56,16 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         let copies = lib.copies.map { c -> Copy in
             let key = c.kind == .swapDisk && c.place == .work ? "swapDiskWork" : c.kind.rawValue
             let limits = Limits.for(c.kind)
-            return Copy(key: key, setUp: c.setUp && !blind(c), lastBackup: c.lastBackup, goodDays: limits.good, soonDays: limits.soon)
+            return Copy(key: key, setUp: c.setUp && !blind(c), lastBackup: c.lastBackup, goodDays: limits.good, soonDays: limits.soon,
+                        failed: c.lastFailure.map { $0 > (c.lastBackup ?? .distantPast) } ?? false)
         }
         let next = Rules.nextSession(after: now, day: lib.settings.sessionDay, hour: lib.settings.sessionHour)
         var title: String, sentence: String
         if total == 0 {
             title = "Welcome"; sentence = "Add your first copy to begin."
-        } else if !lib.copies.contains(where: \.setUp) {
+        } else if !lib.copies.contains(where: { $0.setUp && $0.lastBackup != nil }) {
             title = "Let's set things up"; sentence = "Tap a copy in the app and tell it about it."
-        } else if head.health == .good {
+        } else if head.health == .good && fresh == total {
             title = "All fresh and proven"; sentence = "Nothing to do today."
         } else {
             let missing = total - fresh

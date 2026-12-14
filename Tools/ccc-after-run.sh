@@ -2,15 +2,14 @@
 # AMS Backup Manager: Carbon Copy Cloner "after the task" (postflight) script.
 # CCC runs it as root after every run of the clone task and passes:
 #   $1 source path   $2 destination path   $3 exit status of the copy (0 = success)   $4 disk image path (if any)
-# It appends ONE line to a note inside the app's own container, which the sandboxed app can always read:
+# It appends ONE line to a note that AMS Backup Manager is allowed to read:
 #   2027-03-11T21:04:00Z|<destination volume name>|<exit status>
+# The script and the note both live in a folder only an administrator can change, so nothing that
+# runs as an ordinary user can alter what root runs or where root writes.
 # It never fails the CCC task: every path ends in "exit 0". It keeps only the last 200 lines.
-# install-ccc-note.sh fills in the two values below for the person who installs it.
 
-NOTE='__NOTE_PATH__'
-OWNER='__OWNER__'
-
-case "$NOTE" in __*) exit 0 ;; esac
+DIR='/Library/Application Support/AMS Backup Manager'
+NOTE="$DIR/cloner-note.txt"
 
 DEST="${2:-}"
 STATUS="${3:-}"
@@ -26,17 +25,18 @@ NAME=$(printf '%s' "$NAME" | /usr/bin/sed -e 's/ - Data$//' | /usr/bin/tr '|\n\r
 [ -n "$NAME" ] || NAME="Unknown disk"
 
 WHEN=$(/bin/date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null) || exit 0
-DIR=$(/usr/bin/dirname "$NOTE")
-[ -d "$DIR" ] || exit 0
 
-TMP="$NOTE.tmp.$$"
+# Only ever write inside the protected folder, and never through a link.
+[ -d "$DIR" ] && [ ! -L "$DIR" ] || exit 0
+[ "$(/usr/bin/stat -f %u "$DIR" 2>/dev/null)" = "0" ] || exit 0
+[ ! -L "$NOTE" ] || exit 0
+
+TMP=$(/usr/bin/mktemp "$DIR/.note.XXXXXX" 2>/dev/null) || exit 0
 {
   [ -f "$NOTE" ] && /usr/bin/tail -n 199 "$NOTE"
   printf '%s|%s|%s\n' "$WHEN" "$NAME" "$STATUS"
 } > "$TMP" 2>/dev/null || { /bin/rm -f "$TMP" 2>/dev/null; exit 0; }
 
-# The note must stay the person's own file, readable by the app (the script itself runs as root).
-/usr/sbin/chown "$OWNER" "$TMP" 2>/dev/null
 /bin/chmod 644 "$TMP" 2>/dev/null
 /bin/mv -f "$TMP" "$NOTE" 2>/dev/null || /bin/rm -f "$TMP" 2>/dev/null
 exit 0

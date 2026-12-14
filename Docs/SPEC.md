@@ -19,7 +19,7 @@ A read-only watcher and guide for one person's backups. It never copies, moves o
 - Content sits on panels (near white by day, deep violet by night, normal text colours) or glass tiles (see-through, white text).
 - Each part has its own colour for headings and icon tiles: Today blue, Session coral, Copies violet, Photos pink, Mirror box blue, Rescue brown, Settings slate, partner crimson, care purple, restore indigo. No teal anywhere.
 - Green, amber, red and grey mean health only.
-- One main button per page: a full-colour capsule. The coral capsule is the main action.
+- One main button per page: a full-colour capsule. It is the main action, in its part's colour.
 - Apple text styles, SF Symbols, no emoji, no glow. Page content is capped at about 600 points and centred on the Mac.
 - Lines are one sentence; never paragraphs.
 
@@ -39,7 +39,7 @@ A read-only watcher and guide for one person's backups. It never copies, moves o
 | Seal (checkmark.seal) | Checked by the app (replaces 0.1's eye) |
 | Raised hand | Your word, not proof |
 | House / office building / cloud | At home / at work / on the internet |
-| Coral capsule | The main action of the page |
+| Full-colour capsule | The main action of the page |
 
 Each sign is drawn in the guide with the app's own parts on a small piece of the backdrop.
 
@@ -177,9 +177,11 @@ Sample mode (pictures): with no reading in the library the page shows an invente
 Copies page, Mac, when not permitted: the panel "One switch, once": 1 Press the button below. 2 In the Full Disk Access list, switch on AMS Backup Manager. 3 Come back: the app checks by itself. The button "Open the switch" opens `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles`, falling back to `x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles`; if neither opens, the panel says where to go by hand. Apple's forum reports that from macOS 27.3 these links land on Privacy & Security only, so the panel also says "If Settings opens on Privacy & Security, click Full Disk Access there", and "If macOS asks to Quit & Reopen, choose it". The app looks again every 4 seconds while the panel shows, and whenever it becomes active; once readable the panel becomes the quiet fact "Time Machine: checked by the app".
 
 ### Carbon Copy Cloner: the clone note
-CCC's history database is encrypted and its `ccc --history` tool cannot run inside the sandbox (kept as a fallback). Instead CCC runs a postflight ("after the task") script, as root, after every run, passing $1 source path, $2 destination path, $3 exit status of the copy (0 = success), $4 disk image path. `Tools/ccc-after-run.sh` appends one line to `~/Library/Containers/com.schabbauer.AMSBackupManager/Data/Library/Application Support/cloner-note.txt`: `ISO-8601 UTC time|destination volume name|exit status` (volume name from `/Volumes/<name>`, a trailing " - Data" removed, `|` replaced). It keeps the last 200 lines, gives the file to the person (chown, mode 644) and always exits 0, so it never fails the clone.
+CCC's history database is encrypted and its `ccc --history` tool cannot run inside the sandbox (kept as a fallback). Instead CCC runs a postflight ("after the task") script, as root, after every run, passing $1 source path, $2 destination path, $3 exit status of the copy (0 = success), $4 disk image path. `Tools/ccc-after-run.sh` appends one line `2027-03-11T21:04:00Z|<destination disk name>|<exit status>` to `/Library/Application Support/AMS Backup Manager/cloner-note.txt`, keeps the last 200 lines and always exits 0, so it can never fail the clone.
 
-`Tools/install-ccc-note.sh` (run as the person, not root) fills in the note path and the person's user and group, installs the script at `~/Library/Application Support/AMS Backup Manager/ccc-after-run.sh` (mode 755), creates the note folder inside the app's container (only if macOS already made the container: open the app once first), and prints the step left: in CCC select the clone task, Advanced Settings, Postflight tab, choose the script. Security note: CCC asks that scripts it runs as root be writable only by root; it enforces this only in its own Scripts folder. A script in the person's Library can be changed by anything running as that person.
+Safety: the script and the note both live in `/Library/Application Support/AMS Backup Manager`, a folder owned by root that only an administrator can change. Nothing that runs as an ordinary user can alter what root runs or redirect where root writes (the script also refuses links and a folder not owned by root, and writes through `mktemp`). The sandboxed app reads the folder through a read-only exception in its entitlements.
+
+Installing: `Tools/install-ccc-note.sh` needs an administrator. The Mac app carries the scripts; "Show the installer" on the Copies page reveals `Install Clone Note.command`, which asks for the password once. The step left is in CCC: select the clone task, Advanced Settings, Postflight tab, choose the script. The Copies page shows the state: no note yet (setup steps), note found with the last run, or the last run failed.
 
 Parsing (`ClonerNote.runs`): tolerant; blank, comment and broken lines are skipped. `ClonerHistory.latestSuccess` gives the newest good run per disk; `ClonerHistory.latestFailure` lists disks whose NEWEST run failed. The clone copy linked to that disk ("Cloner's disk") gets the date as "Checked by the app". A newer failed run sets `BackupCopy.lastFailure`: the copy is then at best amber, text "Last run failed", action "The last clone run reported a problem. Open Carbon Copy Cloner." It clears when a newer good run arrives.
 

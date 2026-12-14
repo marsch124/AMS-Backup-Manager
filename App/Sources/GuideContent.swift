@@ -126,7 +126,7 @@ enum Guide {
             GuideSign(kind: .internet, name: "Cloud", meaning: "Kept on the internet."),
         ]),
         GuideSignGroup(title: "Buttons", symbol: "hand.tap.fill", colorName: "photos", signs: [
-            GuideSign(kind: .mainButton, name: "The coral capsule", meaning: "The main thing to do on this page."),
+            GuideSign(kind: .mainButton, name: "The full-colour capsule", meaning: "The main thing to do on this page."),
         ]),
     ]
 

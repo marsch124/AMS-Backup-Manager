@@ -76,20 +76,26 @@ struct CopiesView: View {
             HStack(spacing: 12) {
                 IconTile(Paint.symbol(copy), color: Paint.of(copy), size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(copy.name).font(.headline).lineLimit(1)
-                    HStack(spacing: 6) {
-                        Text(copy.place.word)
-                        if copy.setUp && copy.lastBackup != nil {
-                            Text("·")
-                            Label(isBlind ? "Can't check now" : (copy.evidence == .app ? "Checked by the app" : "Your word"),
-                                  systemImage: copy.evidence == .app ? "checkmark.seal.fill" : "hand.raised.fill")
-                                .labelStyle(CopyEvidenceLabel(color: Paint.of(copy)))
+                    Text(copy.name).font(.headline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    let proof = Label(isBlind ? "Can't check now" : (copy.evidence == .app ? "Checked by the app" : "Your word"),
+                                      systemImage: isBlind ? "questionmark" : (copy.evidence == .app ? "checkmark.seal.fill" : "hand.raised.fill"))
+                        .labelStyle(CopyEvidenceLabel(color: isBlind ? Paint.of(.unknown) : Paint.of(copy)))
+                    let dated = copy.setUp && copy.lastBackup != nil
+                    // Wide: one line. Narrow (iPhone): the place, then who says so, each whole.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) {
+                            Text(copy.place.word)
+                            if dated { Text("·"); proof }
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(copy.place.word)
+                            if dated { proof }
                         }
                     }
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 6)
-                StatusPill(health, text: isBlind ? "Can't check" : status.text)
+                StatusPill(health, text: isBlind ? "Can't check" : status.text).fixedSize()
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
             }
             if let action = status.action, health != .good {
@@ -117,6 +123,7 @@ struct MacSeesView: View {
     @EnvironmentObject var probe: MacProbe
     @State private var settingsFailed = false
     @State private var clonerMissing = false
+    @State private var installerMissing = false
 
     private var needsLook: Bool {
         if case .notPermitted = probe.timeMachine { return true }
@@ -248,8 +255,8 @@ struct MacSeesView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    SetupStep(n: 1, text: "Install the note script once with install-ccc-note.sh from the app's Tools.", color: Paint.of(.clone))
-                    SetupStep(n: 2, text: "In Carbon Copy Cloner, select the clone task, click Advanced Settings and choose the script on the Postflight tab.", color: Paint.of(.clone))
+                    SetupStep(n: 1, text: "Press Show the installer and open Install Clone Note: macOS asks for your password once.", color: Paint.of(.clone))
+                    SetupStep(n: 2, text: "In Carbon Copy Cloner, select the clone task, click Advanced Settings and, on the Postflight tab, choose ccc-after-run.sh from Library › Application Support › AMS Backup Manager.", color: Paint.of(.clone))
                     SetupStep(n: 3, text: "Run the clone once: the app finds the note by itself.", color: Paint.of(.clone))
                 }
                 clonerButton
@@ -264,6 +271,19 @@ struct MacSeesView: View {
 
     private var clonerButton: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if probe.clonerNote == .missing || probe.clonerNote == .empty {
+                MainButton("Show the installer", symbol: "shippingbox.fill", color: Paint.disks) {
+                    if let url = Bundle.main.url(forResource: "Install Clone Note", withExtension: "command") {
+                        installerMissing = false
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    } else { installerMissing = true }
+                }
+                .accessibilityIdentifier("disks-show-installer")
+                if installerMissing {
+                    Label("The installer is not inside this copy of the app.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(Paint.of(.late))
+                }
+            }
             MainButton("Open Carbon Copy Cloner", symbol: "doc.on.doc.fill", color: Paint.of(.clone)) { clonerMissing = !probe.openCloner() }
                 .accessibilityIdentifier("disks-open-cloner")
             if clonerMissing {
