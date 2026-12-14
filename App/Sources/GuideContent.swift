@@ -72,6 +72,9 @@ enum Guide {
             "Under each step, How to do it lists every move in numbered lines; the wrench line says what to do if it does not work.",
             "One step brings a single file back and the Mac compares it.",
             "Later puts a step off; it then waits on the Today page.",
+            "Back a step, or a swipe to the right, brings the step before back so you can do it again.",
+            "At the end the page says how many steps were done and lists the ones put off, each with Do it now.",
+            "The message to your partner can be changed before you send it; after practice it says it was only practice.",
             "At the end one tap prepares a message to your partner.",
             "The speaker switch reads each step aloud; Say it again reads it once more.",
             "The This year strip shows 12 months: done, skipped, missed, open now or still to come.",
@@ -104,7 +107,7 @@ enum Guide {
             "Every three months your photos are exported to a disk.",
             "The page shows when the last export was.",
             "The steps say how to export in the Photos app.",
-            "Tap Note an export when it is finished.",
+            "Tap Note an export when it is finished; add the count and a note if you like.",
             "Room for photos shows the library's size and how long the swap disk lasts at this rate.",
             "Under 6 months of room becomes a care line on Today.",
             "Your word: whether Photos keeps every original on this Mac.",
@@ -205,6 +208,22 @@ enum Guide {
     ]
 
     static let whatsNew: [WhatsNewEntry] = [
+        WhatsNewEntry(
+            version: "0.6.1", date: "14 Dec 2026",
+            summary: "Your notes from the iPad practice round: go back a step, change the message, and a clear end page.",
+            new: [
+                "Session: Back a step (or swipe right, ⌘[ on the Mac) brings the step before back, so you can do it again.",
+                "Session: the message to your partner can be changed before you send it; Back to the app's words undoes your changes.",
+                "Photos: a photo export can have a note of your own, shown under it in the list.",
+            ],
+            changed: [
+                "Session: the end page now says how many steps were done, for example 3 of 5 done, 2 put off, and lists the ones put off, each with Do it now. It used to say All steps handled, also when steps were only put off.",
+                "Practice: the message to your partner now says it was only a practice round, with your own partner's name and number; it no longer shows the invented copies.",
+                "PARAGON: the next session goes in with PARAGON's own date mark, for example >2026-12-27T17:00 (was a calendar sign and the date).",
+            ],
+            fixed: [
+                "Practice: Put next in PARAGON no longer opens PARAGON during practice.",
+            ]),
         WhatsNewEntry(
             version: "0.6", date: "14 Dec 2026",
             summary: "The Mac checks more by itself, the session is easier to live with, and Rescue is ready for a bad day.",

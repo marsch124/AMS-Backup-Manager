@@ -1,0 +1,9 @@
+iPhone and iPad:
+- In a session, tap Back a step or swipe right: the step before comes back.
+- Put a step off with Later, then reach the end: it says how many were done and lists the put-off ones.
+- Open the message to Anna: change the words, then send.
+- In the practice round, the message says it was only practice.
+- Photos: note an export with a note.
+Mac:
+- Same in the session; ⌘[ goes back a step.
+- Put next in PARAGON: the task shows the session date in PARAGON.

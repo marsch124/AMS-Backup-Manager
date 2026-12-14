@@ -91,8 +91,10 @@ public struct PhotoExport: Codable, Identifiable, Equatable, Sendable {
     public var date: Date
     public var itemCount: Int?
     public var copyID: UUID?
-    public init(id: UUID = UUID(), date: Date, itemCount: Int? = nil, copyID: UUID? = nil) {
-        self.id = id; self.date = date; self.itemCount = itemCount; self.copyID = copyID
+    /// 0.6.1: a short note of his own ("Dive trip in, videos left out"). Nil: none.
+    public var note: String?
+    public init(id: UUID = UUID(), date: Date, itemCount: Int? = nil, copyID: UUID? = nil, note: String? = nil) {
+        self.id = id; self.date = date; self.itemCount = itemCount; self.copyID = copyID; self.note = note
     }
 }
 

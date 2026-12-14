@@ -312,12 +312,19 @@ struct SessionView: View {
                     .multilineTextAlignment(.center).padding(.top, 12)
             }
         } rest: {
-            if let step = current {
-                stepPanel(step, next: after)
-                howToPanel(step)
-            } else {
-                finishPanel(record)
+            let back = Rules.previousStep(all, record: record)
+            Group {
+                if let step = current {
+                    stepPanel(step, next: after, back: back)
+                    howToPanel(step)
+                } else {
+                    finishPanel(record, back: back)
+                }
             }
+            // 0.6.1: swipe right to go back a step and do it again.
+            .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in
+                if g.translation.width > 90, abs(g.translation.height) < 60, let back { goBack(to: back) }
+            })
             if !handled.isEmpty { handledStrip(handled, record) }
         }
     }
@@ -329,7 +336,31 @@ struct SessionView: View {
         return l == 0 ? "\(doneWords). Going well." : "\(doneWords), \(l) put off for later."
     }
 
-    private func stepPanel(_ step: SessionStep, next: SessionStep?) -> some View {
+    /// Takes the step before back, so it is the step at hand again (0.6.1). Its earlier answer is undone, not its dates.
+    private func goBack(to step: SessionStep) {
+        withAnimation(.snappy) { unmark(step.id) }
+    }
+
+    private func backButton(_ back: SessionStep?) -> some View {
+        Group {
+            if let back {
+                Button { goBack(to: back) } label: {
+                    HStack(spacing: 5) {
+                        Label("Back a step", systemImage: "chevron.backward")
+                        KeyHint("⌘[", onColour: false)
+                    }
+                    .font(.footnote.weight(.semibold)).partColor(Paint.session)
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("[", modifiers: .command)
+                .accessibilityLabel("Back a step: \(back.title)")
+                .accessibilityIdentifier("session-back")
+                Text("or swipe right").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func stepPanel(_ step: SessionStep, next: SessionStep?, back: SessionStep?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 IconTile(step.symbol, color: Paint.session, size: 54)
@@ -366,11 +397,12 @@ struct SessionView: View {
                     .accessibilityIdentifier("session-say-again")
                 }
             }
+            if next != nil || back != nil { Divider() }
             if let next {
-                Divider()
                 Label("Then: \(next.title)", systemImage: "arrow.down")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            if back != nil { HStack(spacing: 8) { backButton(back); Spacer(minLength: 0) } }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -406,17 +438,36 @@ struct SessionView: View {
         .accessibilityIdentifier("session-howto")
     }
 
-    private func finishPanel(_ record: SessionRecord) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+    private func finishPanel(_ record: SessionRecord, back: SessionStep?) -> some View {
+        let total = record.done.count + record.later.count
+        let putOff = steps.filter { record.later.contains($0.id) }
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 IconTile("flag.checkered", color: Paint.session, size: 54)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("All steps handled").font(.title3.weight(.bold))
-                    Text(record.later.isEmpty ? "Finish the session and the app plans the next one."
-                                              : "What you put off stays on Today until the next session.")
+                    // 0.6.1: never "all handled" when some were only put off; say how many were done.
+                    Text(putOff.isEmpty ? "All \(total) steps done" : "\(record.done.count) of \(total) done, \(putOff.count) put off")
+                        .font(.title3.weight(.bold))
+                        .accessibilityIdentifier("session-finish-title")
+                    Text(putOff.isEmpty ? "Finish the session and the app plans the next one."
+                                        : "Do them now, or finish: what you put off waits on Today until the next session.")
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
+            }
+            ForEach(putOff) { step in
+                Button { withAnimation(.snappy) { unmark(step.id) } } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "clock.fill").partColor(Paint.session).frame(width: 22)
+                        Text(step.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                        Spacer(minLength: 4)
+                        Text("Do it now").font(.footnote.weight(.semibold)).partColor(Paint.session)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).partColor(Paint.session)
+                    }
+                    .padding(.vertical, 4).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("session-doNow-\(step.id)")
             }
             MainButton("Finish session", symbol: "flag.checkered", color: Paint.session, key: .cmdReturn) {
                 store.update { lib in
@@ -426,6 +477,7 @@ struct SessionView: View {
                 Reminders.plan(store: store)
             }
             .accessibilityIdentifier("session-finish")
+            if back != nil { HStack(spacing: 8) { backButton(back); Spacer(minLength: 0) } }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -481,6 +533,7 @@ struct SessionView: View {
             .accessibilityLabel("Session done")
             heroWords("Done for this month", "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(next.formatted(date: .omitted, time: .shortened)).")
             MainButton("Put next in PARAGON", symbol: "tray.and.arrow.down.fill", color: Paint.paragon, key: .cmd("p")) {
+                if store.isSample { practiceNote = "Not in the practice round: PARAGON is not opened."; return }
                 if let url = Rules.paragonLink(text: Rules.paragonSessionText(next)) { openURL(url) }
             }
             .accessibilityIdentifier("session-paragon")
@@ -823,6 +876,7 @@ struct PhotoExportSheet: View {
     var onSaved: () -> Void
     @State private var date = Date()
     @State private var count = ""
+    @State private var note = ""
     @State private var copyID: UUID?
 
     var body: some View {
@@ -838,13 +892,17 @@ struct PhotoExportSheet: View {
                     Text("Another disk").tag(UUID?.none)
                     ForEach(store.library.copies.filter { $0.kind != .internet }) { Text($0.name).tag(UUID?.some($0.id)) }
                 }
+                TextField("Note (optional)", text: $note, axis: .vertical)
+                    .lineLimit(2...4)
+                    .accessibilityIdentifier("photos-note")
             }
             .navigationTitle("Photo export")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        store.update { $0.photoExports.append(PhotoExport(date: date, itemCount: Int(count), copyID: copyID)) }
+                        store.update { $0.photoExports.append(PhotoExport(date: date, itemCount: Int(count), copyID: copyID,
+                                                                         note: note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : note.trimmingCharacters(in: .whitespacesAndNewlines))) }
                         store.practiced("photos")
                         onSaved(); dismiss()
                     } label: { KeyedWord("Save", "⌘S") }.keyboardShortcut("s", modifiers: .command)
@@ -865,17 +923,43 @@ struct TellSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     var onSent: () -> Void
+    /// 0.6.1: the message can be changed before it goes. It starts as the app's words.
+    @State private var text = ""
+    @State private var started = false
+
+    /// The app's words: after practice, a plain "it was practice" note, never the invented copies.
+    private var appWords: String {
+        store.practice ? Rules.practiceMessage(partner: store.realSettings.partnerName, now: Date())
+                       : Rules.partnerMessage(store.library, now: store.now)
+    }
 
     var body: some View {
-        let text = Rules.partnerMessage(store.library, now: store.now)
-        let partner = store.library.settings.partnerName
-        let address = store.library.settings.partnerAddress.trimmingCharacters(in: .whitespaces)
+        let partner = store.realSettings.partnerName
+        let address = store.realSettings.partnerAddress.trimmingCharacters(in: .whitespaces)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Card("Message to \(partner)", symbol: "message.fill", color: Paint.partner) {
-                        Text(text).font(.body).textSelection(.enabled)
+                        if store.practice {
+                            Label("Practice: the message says it was only practice.", systemImage: "graduationcap.fill")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(Paint.practice)
+                        }
+                        TextEditor(text: $text)
+                            .font(.body)
+                            .frame(minHeight: 150)
+                            .scrollContentBackground(.hidden)
+                            .padding(6)
+                            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityIdentifier("tell-text")
+                        HStack {
+                            Text("Tap the words to change them.").font(.footnote).foregroundStyle(.secondary)
+                            Spacer()
+                            if text != appWords {
+                                Button("Back to the app's words") { text = appWords }
+                                    .font(.footnote.weight(.semibold)).foregroundStyle(Paint.partner).buttonStyle(.plain)
+                                    .accessibilityIdentifier("tell-reset")
+                            }
+                        }
                     }
                     if !address.isEmpty, let url = Self.messageURL(to: address, body: text) {
                         MainButton("Open in Messages", symbol: "message.fill", color: Paint.partner, key: .cmdReturn) { openURL(url); onSent(); dismiss() }
@@ -900,6 +984,7 @@ struct TellSheet: View {
                 .frame(maxWidth: 560).frame(maxWidth: .infinity)
             }
             .sheetBackdrop()
+            .onAppear { if !started { text = appWords; started = true } }
             .navigationTitle("Tell \(partner)")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { KeyedWord("Cancel", "esc") }.keyboardShortcut(.cancelAction) }

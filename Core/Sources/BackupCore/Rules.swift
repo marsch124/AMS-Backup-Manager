@@ -360,6 +360,20 @@ public enum Rules {
         return lines.joined(separator: " ")
     }
 
+    /// The message after a PRACTICE round (0.6.1): says plainly it was practice, never the invented copies.
+    public static func practiceMessage(partner: String, now: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB"); f.dateFormat = "d MMM"; f.calendar = calendar; f.timeZone = calendar.timeZone
+        return "Hi \(partner), on \(f.string(from: now)) I did a practice round of my backup session in AMS Backup Manager. It was only practice: nothing was checked and no real copies were touched. The real session comes on the usual day."
+    }
+
+    /// The handled step just before the step at hand, to go back to (0.6.1). Nil: nothing to go back to.
+    public static func previousStep(_ steps: [SessionStep], record: SessionRecord) -> SessionStep? {
+        let handled = Set(record.done + record.later)
+        let current = steps.firstIndex { !handled.contains($0.id) } ?? steps.count
+        return steps[..<current].last { handled.contains($0.id) }
+    }
+
     /// `amspara://capture?text=…&target=inbox` — a task in PARAGON's Inbox.
     public static func paragonLink(text: String) -> URL? {
         var c = URLComponents()
@@ -373,7 +387,8 @@ public enum Rules {
         f.locale = Locale(identifier: "en_GB"); f.dateFormat = "yyyy-MM-dd"; f.calendar = calendar; f.timeZone = calendar.timeZone
         let t = DateFormatter()
         t.locale = Locale(identifier: "en_GB"); t.dateFormat = "HH:mm"; t.calendar = calendar; t.timeZone = calendar.timeZone
-        return "Backup session (AMS Backup Manager) \(t.string(from: session)) 📅 \(f.string(from: session))"
+        // PARAGON's own date mark on a task line: >2026-12-27T17:00 (its TaskParser).
+        return "Backup session (AMS Backup Manager) >\(f.string(from: session))T\(t.string(from: session))"
     }
 
     // MARK: Merging two devices

@@ -136,6 +136,9 @@ struct PhotosView: View {
                 Text(Rules.quarterName(e.date)).font(.subheadline.weight(.semibold))
                 Text(e.date.formatted(date: .abbreviated, time: .omitted) + (disk.map { " · \($0)" } ?? ""))
                     .font(.footnote).foregroundStyle(.secondary)
+                if let note = e.note {
+                    Text(note).font(.footnote).foregroundStyle(.secondary).italic().fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 4)
             Text(e.itemCount.map { "\($0.formatted()) items" } ?? "Count not noted")

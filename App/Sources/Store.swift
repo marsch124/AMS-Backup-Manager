@@ -18,6 +18,8 @@ final class Store: ObservableObject {
     @Published private(set) var practice = false
     @Published private(set) var practiceDone: Set<String> = []
     private var realLibrary: Library?
+    /// His own names and partner's number, also during practice (the practice copies carry invented ones).
+    var realSettings: AppSettings { realLibrary?.settings ?? library.settings }
 
     struct PracticeTask: Identifiable { let id: String; let title: String; let symbol: String; let screen: Screen }
     static let practiceTasks: [PracticeTask] = [

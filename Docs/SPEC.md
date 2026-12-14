@@ -1,4 +1,4 @@
-# AMS Backup Manager: specification, version 0.6 (14 Dec 2026)
+# AMS Backup Manager: specification, version 0.6.1 (14 Dec 2026)
 
 ## Purpose
 A read-only watcher and guide for one person's backups. It never copies, moves or removes anything on a disk. It looks at dates, tells plainly how fresh each copy is, walks through a monthly session, and prepares a message to a partner. One shared codebase for Mac and iPhone/iPad.
@@ -84,6 +84,7 @@ Worst copy first: if any set-up copy is not Fresh the headline is Soon or Late a
 Status only, through iCloud Drive in the file `library.json`: copies, dates, places, restore results, sessions, rescue page text, settings, and what the Mac last found out. Never file names, never paths from a backup, never file contents. Two devices are merged per record: the newer change wins for copies; lists join by id; removed ids stay removed. A file from a newer format is never overwritten; a file that cannot be read is never overwritten.
 
 ## The session
+- **0.6.1**: Back a step (button under the step, swipe right over the step panels, ⌘[ on the Mac) takes the handled step just before the step at hand back (`Rules.previousStep`), so it is the step at hand again; its earlier answer is removed, dates it set stay. The end panel says "N of M done, K put off" (or "All M steps done") and lists put-off steps with Do it now. The message sheet is a text box starting with the app's words; "Back to the app's words" resets it. In practice the message is `Rules.practiceMessage` (says it was practice, nothing checked) with the REAL partner name and number (`Store.realSettings`). Photo exports keep an optional note (`PhotoExport.note`). PARAGON's next-session line ends with PARAGON's date mark `>yyyy-MM-ddTHH:mm`.
 - **How to do it (0.6)**: under the current step a panel lists 3–6 numbered lines (coral circles) for that step, built by `StepHelpRules.help(step:in:)` from the step id and its copy (Time Machine disk, clone disk, mirror box, internet copy, restore, photos, swap, message), plus one wrench line for when it does not work. Shown in the practice round too. Older saved steps get help the same way.
 Monthly on day 27 at 17:00 (day 1 to 28 and the hour can be changed in Settings). Steps are built from the copies set up:
 1. Look at the mirror box (lights steady, Time Machine ran this week).
