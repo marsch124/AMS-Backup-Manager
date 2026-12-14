@@ -180,6 +180,7 @@ struct RootView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .focusEffectDisabled()
                     .accessibilityIdentifier("tab-\(s.rawValue)")
                 }
                 Spacer()
@@ -226,9 +227,8 @@ struct RootView: View {
     private func framed(_ s: Screen) -> some View {
         page(s)
             .backdrop()
-            .navigationTitle(s.title)
+            .navigationTitle(s == .overview ? "" : s.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(s == .overview ? .hidden : .visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
     }

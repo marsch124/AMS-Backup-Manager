@@ -152,12 +152,12 @@ struct OverviewView: View {
                     .offset(x: disc * 0.37, y: -disc * 0.37)
             }
             Text(copy.name).font(big ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
-                .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                .lineLimit(2, reservesSpace: !big).multilineTextAlignment(.center).minimumScaleFactor(0.8)
             Text(blind(copy) ? "Can't check" : AgeWords.line(copy, now: store.now)).font(big ? .footnote.weight(.medium) : .caption2.weight(.medium)).opacity(0.85)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, minHeight: big ? 128 : 108, alignment: .top).padding(.vertical, 9).padding(.horizontal, 3)
+        .padding(.vertical, big ? 14 : 9).padding(.horizontal, 3).frame(maxWidth: .infinity, minHeight: big ? 0 : 108, alignment: .top)
         .glass(lit: h != .good)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -223,8 +223,8 @@ struct TodayStory {
         let fresh = lib.copies.filter { $0.setUp && !blind($0) && Rules.status(of: $0, now: now).health == .good }.count
         let focus = head.focus.flatMap { id in lib.copies.first { $0.id == id } }
         if total == 0 { return TodayStory(fresh: 0, total: 0, title: "Welcome", sentence: "Add your first copy to begin.", focus: nil) }
-        if !lib.copies.contains(where: \.setUp) {
-            return TodayStory(fresh: 0, total: total, title: "Let's set things up", sentence: "Tap a copy below and tell the app about it. One at a time is fine.", focus: lib.copies.first?.id)
+        if !lib.copies.contains(where: { $0.setUp && $0.lastBackup != nil }) {
+            return TodayStory(fresh: 0, total: total, title: "Let's set things up", sentence: "Tap a copy and tell the app about it. One at a time is fine.", focus: lib.copies.first?.id)
         }
         if head.health == .good {
             return TodayStory(fresh: fresh, total: total, title: "All fresh and proven", sentence: "Nothing to do today.", focus: nil)
@@ -241,7 +241,7 @@ struct TodayStory {
     /// Things beside the copies. Empty when all is well: then the page stays quiet.
     static func alsoWaiting(_ lib: Library, now: Date) -> [Waiting] {
         var out: [Waiting] = []
-        guard lib.copies.contains(where: \.setUp) else { return out }
+        guard lib.copies.contains(where: { $0.setUp && $0.lastBackup != nil }) else { return out }
         let restore = Rules.restoreStatus(lib, now: now)
         if restore.health != .good, let a = restore.action {
             out.append(Waiting(id: "restore", title: "Bring one file back", detail: a, symbol: "arrow.uturn.backward", color: Paint.restore, opens: .session))

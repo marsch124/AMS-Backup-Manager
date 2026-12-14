@@ -1,7 +1,9 @@
 import XCTest
 
 final class BackupManagerUITests: XCTestCase {
-    private let screens = ["overview", "session", "disks", "photos", "rescue", "settings"]
+    private let screens = ["overview", "session", "rescue", "disks", "photos", "box", "settings"]
+    /// On iPhone and iPad these live under the More tab.
+    private let underMore: Set<String> = ["disks", "photos", "box", "settings"]
 
     override func setUp() {
         continueAfterFailure = false
@@ -20,10 +22,33 @@ final class BackupManagerUITests: XCTestCase {
     }
 
     private func open(_ app: XCUIApplication, _ name: String) {
+        #if !os(macOS)
+        if underMore.contains(name) {
+            let more = element(app, "tab-more")
+            XCTAssertTrue(more.waitForExistence(timeout: 5), "tab-more missing")
+            more.tap()
+            XCTAssertTrue(element(app, "screen-more").waitForExistence(timeout: 5), "screen-more missing")
+        }
+        #endif
         let tab = element(app, "tab-\(name)")
         XCTAssertTrue(tab.waitForExistence(timeout: 5), "tab-\(name) missing")
         tab.tap()
         XCTAssertTrue(element(app, "screen-\(name)").waitForExistence(timeout: 5), "screen-\(name) missing")
+    }
+
+    /// The core path: the first page shows the headline, a copy opens its dial, and the main button leads to the session.
+    func testCorePath() {
+        let app = launch()
+        XCTAssertTrue(element(app, "overview-headline").waitForExistence(timeout: 5))
+        let tile = element(app, "copy-tile-clone")
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.tap()
+        XCTAssertTrue(element(app, "copy-detail-dial").waitForExistence(timeout: 5))
+        element(app, "copy-detail-done").tap()
+        let start = element(app, "overview-start-session")
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(element(app, "screen-session").waitForExistence(timeout: 5))
     }
 
     func testTabs() {

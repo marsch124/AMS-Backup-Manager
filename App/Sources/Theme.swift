@@ -292,6 +292,9 @@ struct CopiesRing: View {
             ForEach(Array(segments.enumerated()), id: \.offset) { i, s in
                 let from = Double(i) / Double(n) + gap, to = Double(i + 1) / Double(n) - gap
                 if s.health == .good {
+                    // A pale rim, so a segment never sinks into a backdrop of its own colour.
+                    Circle().trim(from: from, to: to).stroke(.white.opacity(0.45), style: StrokeStyle(lineWidth: width + 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
                     Circle().trim(from: from, to: to)
                         .stroke(LinearGradient(colors: [s.color, s.color.opacity(0.8)], startPoint: .top, endPoint: .bottom),
                                 style: StrokeStyle(lineWidth: width, lineCap: .round))
