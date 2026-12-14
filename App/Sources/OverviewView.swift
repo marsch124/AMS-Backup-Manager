@@ -1,180 +1,321 @@
 import SwiftUI
 import BackupCore
 
-/// One copy as a row: big icon, name, where the date comes from, and its health.
-struct CopyRow: View {
-    @EnvironmentObject var store: Store
-    var copy: BackupCopy
-
-    private var blind: Bool {
-        copy.tool == .timeMachine && copy.evidence == .app && store.library.macReport?.canReadTimeMachine == false
+/// Short words for a copy's age: a figure and its unit, for dials and tiles.
+enum AgeWords {
+    static func parts(_ copy: BackupCopy, now: Date) -> (big: String, unit: String) {
+        guard copy.setUp else { return ("–", "not set up") }
+        guard let date = copy.lastBackup else { return ("?", "no date yet") }
+        let seconds = max(0, now.timeIntervalSince(date))
+        if seconds < 3_600 { return ("now", "just backed up") }
+        if seconds < 86_400 { let h = Int(seconds / 3_600); return ("\(h)", h == 1 ? "hour" : "hours") }
+        let d = Int(seconds / 86_400)
+        return ("\(d)", d == 1 ? "day" : "days")
     }
-
-    var body: some View {
-        let status = Rules.status(of: copy, now: store.now)
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 8) {
-                IconTile(Paint.symbol(copy), color: Paint.of(copy.kind))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(copy.name).font(.body.weight(.medium))
-                    HStack(spacing: 4) {
-                        Text(copy.place.word)
-                        if copy.setUp {
-                            Text("·")
-                            Image(systemName: blind ? "eye.slash.fill" : (copy.evidence == .app ? "eye.fill" : "hand.raised.fill"))
-                            Text(blind ? "Can't check now" : copy.evidence.word)
-                        }
-                    }
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 4)
-                StatusPill(blind ? .unknown : status.health, text: status.text)
-            }
-            if let action = status.action {
-                Label(action, systemImage: "arrow.turn.down.right")
-                    .font(.footnote).foregroundStyle(Paint.of(status.health == .unknown ? .unknown : status.health))
-                    .padding(.leading, 44)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("copy-row-\(copy.kind.rawValue)")
+    static func line(_ copy: BackupCopy, now: Date) -> String {
+        let p = parts(copy, now: now)
+        return Int(p.big) == nil ? p.unit.prefix(1).uppercased() + p.unit.dropFirst() : "\(p.big) \(p.unit)"
     }
 }
 
+/// The first page: one big instrument, one sentence, one button, and the copies as tiles.
 struct OverviewView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var nav: Nav
-    @Environment(\.openURL) private var openURL
-    @State private var editing: BackupCopy?
+    @Environment(\.colorScheme) private var scheme
+    @State private var showing: BackupCopy?
 
-    private var next: Date {
-        Rules.nextSession(after: store.now, day: store.library.settings.sessionDay, hour: store.library.settings.sessionHour)
+    private func blind(_ copy: BackupCopy) -> Bool {
+        copy.tool == .timeMachine && copy.evidence == .app && store.library.macReport?.canReadTimeMachine == false
+    }
+    private func health(_ copy: BackupCopy) -> Health {
+        blind(copy) ? .unknown : Rules.status(of: copy, now: store.now).health
     }
 
     var body: some View {
-        let lib = store.library
-        let head = Rules.headline(lib, now: store.now)
-        let care = Rules.careItems(lib, now: store.now)
-        let restore = Rules.restoreStatus(lib, now: store.now)
-        let photos = Rules.photosStatus(lib, now: store.now)
-        let left = Rules.leftoverSteps(lib)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                if let problem = store.saveProblem {
-                    Label(problem, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Paint.of(.late), in: RoundedRectangle(cornerRadius: 10))
+        GeometryReader { geo in
+            let wide = geo.size.width > 640
+            ScrollView {
+                Group {
+                    if wide {
+                        HStack(alignment: .top, spacing: 28) {
+                            VStack(spacing: 0) { hero(orb: min(geo.size.width * 0.36, geo.size.height * 0.46, 300)) }.frame(width: min(geo.size.width * 0.46, 400))
+                            VStack(spacing: 14) { tiles(columns: geo.size.width > 900 ? 3 : 2, big: true); waiting; footer }.frame(maxWidth: 520)
+                        }
+                        .padding(.top, 26)
+                    } else {
+                        VStack(spacing: 0) {
+                            hero(orb: min(geo.size.width * 0.72, geo.size.height * 0.40, 290))
+                            Spacer().frame(height: 26)
+                            tiles(columns: min(max(store.library.copies.count, 1), 5), big: false)
+                            Spacer().frame(height: 14)
+                            waiting
+                            footer.padding(.top, 12)
+                        }
+                        .padding(.top, 8)
+                    }
                 }
-                Button {
-                    if let id = head.focus, let c = lib.copies.first(where: { $0.id == id }) { editing = c }
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: head.health == .good ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
-                            .font(.system(size: 40)).foregroundStyle(.white)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(head.title).font(.title3.weight(.semibold))
-                            Text(head.subtitle).font(.subheadline)
+                .pagePadding()
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .sheet(item: $showing) { CopyDetailView(copyID: $0.id) }
+    }
+
+    // MARK: The instrument
+
+    @ViewBuilder private func hero(orb: CGFloat) -> some View {
+        let lib = store.library
+        let story = TodayStory.make(lib, now: store.now, blind: blind)
+        let month = Rules.monthKey(store.now)
+        let running = lib.sessions.last { $0.month == month && $0.finishedAt == nil } != nil
+        let done = Rules.sessionDone(lib, month: month)
+        let next = Rules.nextSession(after: store.now, day: lib.settings.sessionDay, hour: lib.settings.sessionHour)
+        if let problem = store.saveProblem {
+            Label(problem, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Paint.of(.late), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.bottom, 10)
+        }
+        Button {
+            if let id = story.focus, let c = lib.copies.first(where: { $0.id == id }) { showing = c }
+        } label: {
+            ZStack {
+                Circle().fill(.white.opacity(0.10)).frame(width: orb * 1.13, height: orb * 1.13)
+                CopiesRing(segments: lib.copies.map { .init(color: Paint.of($0), health: health($0)) }, size: orb, width: orb * 0.063)
+                Circle().fill(RadialGradient(colors: [.white, Color(red: 0.90, green: 0.90, blue: 1.0)], center: UnitPoint(x: 0.35, y: 0.28), startRadius: 4, endRadius: orb * 0.6))
+                    .frame(width: orb * 0.75, height: orb * 0.75)
+                    .shadow(color: .black.opacity(0.28), radius: 18, y: 12)
+                VStack(spacing: -6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(story.fresh)").font(.system(size: orb * 0.30, weight: .bold, design: .rounded))
+                            .contentTransition(.numericText())
+                        Text("of \(story.total)").font(.system(size: orb * 0.10, weight: .semibold, design: .rounded)).opacity(0.55)
+                    }
+                    Text("copies fresh").font(.subheadline.weight(.semibold)).opacity(0.6)
+                }
+                .foregroundStyle(Color(red: 0.22, green: 0.18, blue: 0.50))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(story.fresh) of \(story.total) copies fresh")
+        .accessibilityIdentifier("overview-headline")
+        .padding(.top, 6)
+
+        Text(story.title).font(.title.weight(.bold)).foregroundStyle(.white)
+            .multilineTextAlignment(.center).padding(.top, 18)
+            .accessibilityIdentifier("overview-title")
+        Text(story.sentence).font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.9))
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 3).padding(.horizontal, 8)
+
+        Group {
+            if done && !running {
+                Label("This month's session is done · next \(next.formatted(.dateTime.day().month(.wide)))", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .padding(.vertical, 11).frame(maxWidth: .infinity).glass(radius: 24)
+                    .accessibilityIdentifier("overview-session-done")
+            } else {
+                MainButton(running ? "Go on with the session" : "Start this month's session", symbol: "play.fill", color: Paint.session) { nav.go(.session) }
+                    .accessibilityIdentifier("overview-start-session")
+            }
+        }
+        .frame(maxWidth: 340)
+        .padding(.top, 20)
+    }
+
+    // MARK: The copies
+
+    private func tiles(columns: Int, big: Bool) -> some View {
+        let copies = store.library.copies
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: max(columns, 1)), spacing: 7) {
+            ForEach(copies) { copy in
+                Button { showing = copy } label: { tile(copy, big: big) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("copy-tile-\(copy.kind.rawValue)")
+            }
+        }
+    }
+
+    private func tile(_ copy: BackupCopy, big: Bool) -> some View {
+        let h = health(copy)
+        let disc: CGFloat = big ? 58 : 46
+        return VStack(spacing: 5) {
+            ZStack {
+                Circle().fill(.white.opacity(0.95)).frame(width: disc, height: disc)
+                Image(systemName: Paint.symbol(copy)).font(.system(size: disc * 0.42, weight: .semibold)).foregroundStyle(Paint.of(copy))
+                Image(systemName: h.symbol).font(.system(size: disc * 0.36, weight: .bold))
+                    .symbolRenderingMode(.palette).foregroundStyle(.white, Paint.of(h))
+                    .background(Circle().fill(.white).padding(1))
+                    .offset(x: disc * 0.37, y: -disc * 0.37)
+            }
+            Text(copy.name).font(big ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
+                .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+            Text(blind(copy) ? "Can't check" : AgeWords.line(copy, now: store.now)).font(big ? .footnote.weight(.medium) : .caption2.weight(.medium)).opacity(0.85)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: big ? 128 : 108, alignment: .top).padding(.vertical, 9).padding(.horizontal, 3)
+        .glass(lit: h != .good)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(copy.name), \(AgeWords.line(copy, now: store.now)), \(h.word)")
+    }
+
+    // MARK: Also waiting
+
+    @ViewBuilder private var waiting: some View {
+        let items = TodayStory.alsoWaiting(store.library, now: store.now)
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Also waiting for you").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                ForEach(items) { item in
+                    Button { if let s = item.opens { nav.go(s) } } label: {
+                        HStack(spacing: 10) {
+                            IconTile(item.symbol, color: item.color, size: 32)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.title).font(.subheadline.weight(.semibold))
+                                Text(item.detail).font(.footnote).opacity(0.85).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                            }
+                            Spacer(minLength: 0)
+                            if item.opens != nil { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.6) }
                         }
                         .foregroundStyle(.white)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Paint.of(head.health), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("overview-headline")
-
-                if !care.isEmpty {
-                    Card("Only for your devices", symbol: "hand.raised.square.fill", color: Paint.care) {
-                        ForEach(care) { item in
-                            HStack(alignment: .top, spacing: 8) {
-                                IconTile(item.symbol, color: Paint.care, size: 30)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.title).font(.subheadline.weight(.semibold))
-                                    Text(item.detail).font(.footnote).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("overview-care")
-                }
-
-                Card("Proven", symbol: "arrow.uturn.backward.circle.fill", color: Paint.restore) {
-                    HStack(spacing: 8) {
-                        IconTile("arrow.uturn.backward", color: Paint.restore)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Last file brought back").font(.body.weight(.medium))
-                            Text(restore.action ?? "A file came back and was the same.").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 4)
-                        StatusPill(restore.health, text: restore.text)
-                    }
-                }
-                .accessibilityIdentifier("overview-restore")
-
-                Card("Your \(lib.copies.count) copies", symbol: "square.stack.3d.up.fill", color: Paint.overview) {
-                    ForEach(lib.copies) { copy in
-                        Button { editing = copy } label: { CopyRow(copy: copy) }
-                            .buttonStyle(.plain)
-                        if copy.id != lib.copies.last?.id { Divider() }
-                    }
-                }
-
-                Card("Photos", symbol: "photo.fill.on.rectangle.fill", color: Paint.photos) {
-                    Button { nav.screen = .photos } label: {
-                        HStack(spacing: 8) {
-                            IconTile("photo.stack.fill", color: Paint.photos)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("Export every 3 months").font(.body.weight(.medium))
-                                Text(photos.action ?? "The last export is recent.").font(.footnote).foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 4)
-                            StatusPill(photos.health, text: photos.text)
-                        }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                }
-                .accessibilityIdentifier("overview-photos")
-
-                Card("Next session", symbol: "calendar.badge.clock", color: Paint.session) {
-                    HStack(spacing: 8) {
-                        IconTile("calendar", color: Paint.session)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(next.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body.weight(.medium))
-                            Text("at \(next.formatted(.dateTime.hour().minute())) · 3 reminders, then quiet").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    if !left.isEmpty {
-                        Label("Put off last time: \(left.count) step\(left.count == 1 ? "" : "s")", systemImage: "arrow.uturn.forward.circle.fill")
-                            .font(.footnote.weight(.semibold)).foregroundStyle(Paint.of(.soon))
-                    }
-                    HStack(spacing: 6) {
-                        MainButton("Start session", symbol: "play.fill", color: Paint.session) { nav.screen = .session }
-                            .accessibilityIdentifier("overview-start-session")
-                        MainButton("Put in PARAGON", symbol: "tray.and.arrow.down.fill", color: Paint.paragon) {
-                            if let url = Rules.paragonLink(text: Rules.paragonSessionText(next)) { openURL(url) }
-                        }
-                        .accessibilityIdentifier("overview-paragon")
-                    }
-                }
-
-                if let report = lib.macReport {
-                    Label("Reported by \(report.macName), \(Rules.ageText(report.reportedAt, now: store.now).lowercased())", systemImage: "desktopcomputer")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                } else {
-                    Label("Open the app on the Mac once so it can check the disks.", systemImage: "desktopcomputer")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityIdentifier("waiting-\(item.id)")
                 }
             }
-            .pagePadding()
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading).glass(radius: 20)
+            .accessibilityIdentifier("overview-care")
         }
-        .sheet(item: $editing) { copy in CopyEditView(copy: copy, isNew: false) }
+    }
+
+    private var footer: some View {
+        Group {
+            if let report = store.library.macReport {
+                Label("Checked by \(report.macName), \(Rules.ageText(report.reportedAt, now: store.now).lowercased())", systemImage: "desktopcomputer")
+            } else {
+                Label("Open the app on the Mac once so it can check the disks.", systemImage: "desktopcomputer")
+            }
+        }
+        .font(.footnote).foregroundStyle(.white.opacity(0.75))
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+/// The words on the first page. Kind, plain, and never more than the evidence allows.
+struct TodayStory {
+    var fresh: Int
+    var total: Int
+    var title: String
+    var sentence: String
+    var focus: UUID?
+
+    struct Waiting: Identifiable { var id: String; var title: String; var detail: String; var symbol: String; var color: Color; var opens: Screen? }
+
+    static func make(_ lib: Library, now: Date, blind: (BackupCopy) -> Bool) -> TodayStory {
+        let head = Rules.headline(lib, now: now)
+        let total = lib.copies.count
+        let fresh = lib.copies.filter { $0.setUp && !blind($0) && Rules.status(of: $0, now: now).health == .good }.count
+        let focus = head.focus.flatMap { id in lib.copies.first { $0.id == id } }
+        if total == 0 { return TodayStory(fresh: 0, total: 0, title: "Welcome", sentence: "Add your first copy to begin.", focus: nil) }
+        if !lib.copies.contains(where: \.setUp) {
+            return TodayStory(fresh: 0, total: total, title: "Let's set things up", sentence: "Tap a copy below and tell the app about it. One at a time is fine.", focus: lib.copies.first?.id)
+        }
+        if head.health == .good {
+            return TodayStory(fresh: fresh, total: total, title: "All fresh and proven", sentence: "Nothing to do today.", focus: nil)
+        }
+        let missing = total - fresh
+        let title = missing == 0 ? "All copies are fresh" : (missing == 1 ? "Nearly there" : "\(missing) copies need you")
+        if let focus {
+            let s = Rules.status(of: focus, now: now)
+            return TodayStory(fresh: fresh, total: total, title: title, sentence: s.action ?? head.subtitle, focus: focus.id)
+        }
+        return TodayStory(fresh: fresh, total: total, title: title, sentence: head.subtitle + ".", focus: nil)
+    }
+
+    /// Things beside the copies. Empty when all is well: then the page stays quiet.
+    static func alsoWaiting(_ lib: Library, now: Date) -> [Waiting] {
+        var out: [Waiting] = []
+        guard lib.copies.contains(where: \.setUp) else { return out }
+        let restore = Rules.restoreStatus(lib, now: now)
+        if restore.health != .good, let a = restore.action {
+            out.append(Waiting(id: "restore", title: "Bring one file back", detail: a, symbol: "arrow.uturn.backward", color: Paint.restore, opens: .session))
+        }
+        let photos = Rules.photosStatus(lib, now: now)
+        if photos.health != .good, let a = photos.action {
+            out.append(Waiting(id: "photos", title: "Photos export", detail: a, symbol: "photo.stack.fill", color: Paint.photos, opens: .photos))
+        }
+        for item in Rules.careItems(lib, now: now) {
+            out.append(Waiting(id: item.id, title: item.title, detail: item.detail, symbol: item.symbol, color: Paint.care, opens: item.id == "access" ? .disks : nil))
+        }
+        return out
+    }
+}
+
+/// One copy, opened from its tile: its instrument, the plain facts, and what to do.
+struct CopyDetailView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    var copyID: UUID
+    @State private var editing: BackupCopy?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let copy = store.library.copies.first(where: { $0.id == copyID }) {
+                    let status = Rules.status(of: copy, now: store.now)
+                    let blind = copy.tool == .timeMachine && copy.evidence == .app && store.library.macReport?.canReadTimeMachine == false
+                    let words = AgeWords.parts(copy, now: store.now)
+                    let limit = Limits.for(copy.kind)
+                    VStack(spacing: 14) {
+                        VStack(spacing: 10) {
+                            AgeDial(days: copy.setUp ? copy.lastBackup.map { store.now.timeIntervalSince($0) / 86_400 } : nil, limit: Double(limit.good),
+                                    health: blind ? .unknown : status.health, big: words.big, unit: words.unit, size: 170)
+                            Text(copy.setUp && copy.lastBackup != nil ? "since the last backup · may be up to \(limit.good) days" : "This copy has no backup date yet")
+                                .font(.footnote).foregroundStyle(.secondary)
+                            StatusPill(blind ? .unknown : status.health, text: blind ? "Can't check now" : status.health.word)
+                            if let action = status.action { ActionLine(action, color: Paint.of(status.health == .unknown ? .unknown : status.health)) }
+                        }
+                        .padding(16).frame(maxWidth: .infinity).panel()
+                        .accessibilityIdentifier("copy-detail-dial")
+
+                        Card("The facts", symbol: "list.bullet.rectangle.fill", color: Paint.of(copy)) {
+                            FactRow(symbol: Paint.symbol(copy), color: Paint.of(copy), name: "What it is", value: "\(copy.kind.word) · \(copy.tool.word)")
+                            FactRow(symbol: copy.place == .home ? "house.fill" : (copy.place == .work ? "building.2.fill" : "globe"), color: Paint.of(copy), name: "Where it is", value: copy.place.word)
+                            if copy.setUp {
+                                FactRow(symbol: copy.evidence == .app ? "checkmark.seal.fill" : "hand.raised.fill", color: Paint.of(copy), name: "Who says so", value: blind ? "Can't check now" : copy.evidence.word)
+                            }
+                            if copy.kind != .internet {
+                                FactRow(symbol: "cable.connector", color: Paint.of(copy), name: "Last plugged in", value: copy.lastSeen.map { Rules.ageText($0, now: store.now) } ?? "Not known")
+                                FactRow(symbol: "chart.pie.fill", color: Paint.of(copy), name: "Free space", value: CopiesView.size(copy.freeBytes))
+                            }
+                        }
+                        MainButton("Change this copy", symbol: "pencil", color: Paint.of(copy)) { editing = copy }
+                            .accessibilityIdentifier("copy-detail-edit")
+                    }
+                    .pagePadding()
+                    .frame(maxWidth: 520).frame(maxWidth: .infinity)
+                    .navigationTitle(copy.name)
+                }
+            }
+            .backdrop()
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("copy-detail-done") }
+            }
+            .sheet(item: $editing) { CopyEditView(copy: $0, isNew: false) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 600)
+        #endif
     }
 }

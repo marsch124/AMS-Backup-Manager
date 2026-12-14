@@ -1,26 +1,30 @@
 import SwiftUI
 import BackupCore
 
-enum Screen: String, CaseIterable, Identifiable {
-    case overview, session, disks, photos, rescue, settings
+enum Screen: String, CaseIterable, Identifiable, Hashable {
+    case overview, session, rescue, more, disks, photos, box, settings
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .overview: return "Overview"
+        case .overview: return "Today"
         case .session: return "Session"
-        case .disks: return "Disks"
+        case .disks: return "Copies"
         case .photos: return "Photos"
+        case .box: return "Mirror box"
         case .rescue: return "Rescue"
+        case .more: return "More"
         case .settings: return "Settings"
         }
     }
     var symbol: String {
         switch self {
-        case .overview: return "checkmark.shield.fill"
+        case .overview: return "gauge.with.needle.fill"
         case .session: return "checklist"
         case .disks: return "externaldrive.fill"
         case .photos: return "photo.fill.on.rectangle.fill"
+        case .box: return "externaldrive.fill.badge.wifi"
         case .rescue: return "lifepreserver.fill"
+        case .more: return "square.grid.2x2.fill"
         case .settings: return "gearshape.fill"
         }
     }
@@ -30,21 +34,48 @@ enum Screen: String, CaseIterable, Identifiable {
         case .session: return Paint.session
         case .disks: return Paint.disks
         case .photos: return Paint.photos
+        case .box: return Paint.box
         case .rescue: return Paint.rescue
+        case .more: return Paint.settings
         case .settings: return Paint.settings
         }
     }
+    /// One line under the name on the More page.
+    var hint: String {
+        switch self {
+        case .disks: return "Every copy, add one, what the Mac can see"
+        case .photos: return "Export every 3 months"
+        case .box: return "The health of the two disks in the box"
+        case .settings: return "How it works, What's new, session day, names"
+        default: return ""
+        }
+    }
+    /// The iPhone's four tabs. Everything else lives under More.
+    static let tabs: [Screen] = [.overview, .session, .rescue, .more]
+    static let underMore: [Screen] = [.disks, .photos, .box, .settings]
+    /// The Mac's side list.
+    static let sidebar: [Screen] = [.overview, .session, .disks, .photos, .box, .rescue, .settings]
 }
 
 @MainActor
 final class Nav: ObservableObject {
     @Published var screen: Screen = .overview
-    @Published var showSettings = false
+    /// What is open on top of the More page (iPhone and iPad).
+    @Published var morePath: [Screen] = []
 
     init() {
         // "-screen disks" opens one screen directly (pictures and tests).
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-screen"), i + 1 < args.count, let s = Screen(rawValue: args[i + 1]) { screen = s }
+        if let i = args.firstIndex(of: "-screen"), i + 1 < args.count, let s = Screen(rawValue: args[i + 1]) { go(s) }
+    }
+
+    /// Opens a screen wherever it lives on this device.
+    func go(_ s: Screen) {
+        #if os(macOS)
+        screen = s == .more ? .settings : s
+        #else
+        if Screen.tabs.contains(s) { screen = s; if s == .more { morePath = [] } } else { screen = .more; morePath = [s] }
+        #endif
     }
 }
 
@@ -86,7 +117,7 @@ struct BackupManagerApp: App {
                 .environmentObject(nav)
                 #if os(macOS)
                 .environmentObject(probe)
-                .frame(minWidth: 760, minHeight: 520)
+                .frame(minWidth: 860, minHeight: 600)
                 .task {
                     probe.start(store: store)
                     #if DEBUG
@@ -105,11 +136,12 @@ struct BackupManagerApp: App {
                 .task { Reminders.plan(store: store) }
                 .onChange(of: store.library.settings) { _, _ in Reminders.plan(store: store) }
                 .onOpenURL { url in
-                    if url.host == "session" { nav.screen = .session }
+                    if url.host == "session" { nav.go(.session) }
                 }
         }
         #if os(macOS)
-        .defaultSize(width: 900, height: 640)
+        .defaultSize(width: 1040, height: 700)
+        .windowStyle(.hiddenTitleBar)
         #endif
     }
 }
@@ -134,60 +166,73 @@ struct RootView: View {
 
     var body: some View {
         #if os(macOS)
-        NavigationSplitView {
-            List(selection: Binding(get: { nav.screen }, set: { if let s = $0 { nav.screen = s } })) {
-                ForEach(Screen.allCases) { s in
-                    HStack(spacing: 8) {
-                        IconTile(s.symbol, color: s.color, size: 26)
-                        Text(s.title)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Screen.sidebar) { s in
+                    Button { nav.go(s) } label: {
+                        HStack(spacing: 9) {
+                            IconTile(s.symbol, color: s.color, size: 28)
+                            Text(s.title).font(.body.weight(nav.screen == s ? .semibold : .regular)).foregroundStyle(.white)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 8).padding(.vertical, 6)
+                        .background(.white.opacity(nav.screen == s ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(Rectangle())
                     }
-                    .tag(s)
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("tab-\(s.rawValue)")
                 }
+                Spacer()
+                Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
+                    .font(.caption).foregroundStyle(.white.opacity(0.6)).padding(.leading, 8)
             }
-            .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
-        } detail: {
-            page(nav.screen)
-                .navigationTitle(nav.screen.title)
+            // The window bar is hidden: keep everything clear of the top 44 points, where clicks do not land.
+            .padding(.top, 50).padding(.horizontal, 10).padding(.bottom, 12)
+            .frame(width: 190)
+            .background(.black.opacity(0.16))
+            VStack(alignment: .leading, spacing: 0) {
+                if nav.screen != .overview {
+                    Text(nav.screen.title).font(.largeTitle.weight(.bold)).foregroundStyle(.white)
+                        .padding(.horizontal, 22).padding(.top, 44).padding(.bottom, 2)
+                } else {
+                    Spacer().frame(height: 44)
+                }
+                page(nav.screen)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
+        .backdrop()
         #else
-        TabView(selection: $nav.screen) {
-            ForEach([Screen.overview, .session, .disks, .photos, .rescue]) { s in
+        TabView(selection: Binding(get: { nav.screen }, set: { nav.go($0) })) {
+            ForEach(Screen.tabs) { s in
                 Tab(s.title, systemImage: s.symbol, value: s) {
-                    NavigationStack {
-                        page(s)
-                            .navigationTitle(s.title)
-                            .navigationBarTitleDisplayMode(.inline)
-                            .toolbar {
-                                ToolbarItem(placement: .topBarTrailing) {
-                                    Button { nav.showSettings = true } label: {
-                                        Image(systemName: "gearshape.fill").font(.system(size: 20))
-                                    }
-                                    .tint(Paint.settings)
-                                    .accessibilityLabel("Settings")
-                                    .accessibilityIdentifier("tab-settings")
-                                }
-                            }
+                    if s == .more {
+                        NavigationStack(path: $nav.morePath) {
+                            framed(.more)
+                                .navigationDestination(for: Screen.self) { framed($0) }
+                        }
+                    } else {
+                        NavigationStack { framed(s) }
                     }
                 }
                 .accessibilityIdentifier("tab-\(s.rawValue)")
             }
         }
-        .tint(nav.screen.color)
-        .sheet(isPresented: $nav.showSettings) {
-            NavigationStack {
-                page(.settings)
-                    .navigationTitle("Settings")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { nav.showSettings = false }.accessibilityIdentifier("settings-done")
-                        }
-                    }
-            }
-        }
+        .tint(Color(red: 0.52, green: 0.40, blue: 0.92))
         #endif
     }
+
+    #if os(iOS)
+    private func framed(_ s: Screen) -> some View {
+        page(s)
+            .backdrop()
+            .navigationTitle(s.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(s == .overview ? .hidden : .visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+    #endif
 
     @ViewBuilder private func page(_ s: Screen) -> some View {
         switch s {
@@ -195,8 +240,40 @@ struct RootView: View {
         case .session: SessionView().screenMark("screen-session")
         case .disks: CopiesView().screenMark("screen-disks")
         case .photos: PhotosView().screenMark("screen-photos")
+        case .box: BoxHealthView().screenMark("screen-box")
         case .rescue: RescueView().screenMark("screen-rescue")
+        case .more: MoreView().screenMark("screen-more")
         case .settings: SettingsView().screenMark("screen-settings")
+        }
+    }
+}
+
+/// The More page: the quieter parts of the app, one big row each.
+struct MoreView: View {
+    @EnvironmentObject var nav: Nav
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                ForEach(Screen.underMore) { s in
+                    Button { nav.go(s) } label: {
+                        HStack(spacing: 12) {
+                            IconTile(s.symbol, color: s.color, size: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(s.title).font(.headline)
+                                Text(s.hint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading).panel()
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("tab-\(s.rawValue)")
+                }
+            }
+            .pagePadding()
+            .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
     }
 }
