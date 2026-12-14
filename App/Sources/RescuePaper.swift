@@ -61,12 +61,12 @@ enum Paper {
 // MARK: Paper parts (black on white, navy headings)
 
 private let ink = Color.black
-private let brown = Color(red: 0.12, green: 0.25, blue: 0.45)   // navy ink, as Rescue in the app (0.6.3)
+private let navy = Color(red: 0.12, green: 0.25, blue: 0.45)   // navy ink, as Rescue in the app (0.6.3)
 
 private struct PaperHeading: View {
     var text: String
     var body: some View {
-        Text(text).font(.system(size: 14, weight: .bold)).foregroundStyle(brown)
+        Text(text).font(.system(size: 14, weight: .bold)).foregroundStyle(navy)
             .padding(.top, 10)
     }
 }
@@ -106,7 +106,7 @@ struct RescueSheetFront: View {
             PaperHeading(text: "Accounts and recovery sheets")
             PaperText(text: lib.rescue.accounts)
             Text("This sheet never holds a password or a key: only where they are kept.")
-                .font(.system(size: 10, weight: .semibold)).foregroundStyle(brown).padding(.top, 12)
+                .font(.system(size: 10, weight: .semibold)).foregroundStyle(navy).padding(.top, 12)
         }
     }
 }
