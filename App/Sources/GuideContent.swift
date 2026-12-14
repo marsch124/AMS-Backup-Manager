@@ -82,7 +82,7 @@ enum Guide {
             "The This year strip shows 12 months: done, skipped, missed, open now or still to come.",
             "Skip this month asks why (Away, Ill, Disks elsewhere, Other) and stops that month's reminders.",
             "The evening before, a notice says which disks to find; the next workday morning, one says which swap disk to take to work.",
-            "Your calendar card puts a monthly Backup session in your calendar; Update calendar moves it when the day changes.",
+            "Your calendar card puts a monthly Backup session in your calendar, once for all your devices; Update calendar moves it when the day changes.",
             "Note it in PARAGON saves what this session found, in one line.",
             "On the iPhone the Lock Screen shows the step you are on while the session runs.",
             "In December and January a review card sums up the year.",
@@ -214,6 +214,18 @@ enum Guide {
     ]
 
     static let whatsNew: [WhatsNewEntry] = [
+        WhatsNewEntry(
+            version: "0.6.4", date: "14 Dec 2026",
+            summary: "The monthly session goes into your calendar once, not once per device.",
+            new: [],
+            changed: [
+                "Session: whether the Backup session is in your calendar is now shared between your devices through iCloud. Before, each device only knew about itself, so the iPhone and the Mac could each add one and you saw two.",
+                "Session: the calendar card says which device added it, for example In your calendar, added on the iPhone.",
+                "Session: Update calendar can now move the event on any of your devices; before only on the device that added it.",
+            ],
+            fixed: [
+                "Two Backup session events in the calendar when it was added on both the iPhone and the Mac.",
+            ]),
         WhatsNewEntry(
             version: "0.6.3", date: "14 Dec 2026",
             summary: "Rescue has a new colour: navy ink instead of brown.",

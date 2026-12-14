@@ -1,4 +1,4 @@
-# AMS Backup Manager: specification, version 0.6.3 (14 Dec 2026)
+# AMS Backup Manager: specification, version 0.6.4 (14 Dec 2026)
 
 ## Purpose
 A read-only watcher and guide for one person's backups. It never copies, moves or removes anything on a disk. It looks at dates, tells plainly how fresh each copy is, walks through a monthly session, and prepares a message to a partner. One shared codebase for Mac and iPhone/iPad.
@@ -288,7 +288,7 @@ New optional fields only; an older file opens, and a 0.6 file opens in an older 
 - Take the disk: after a finished session whose swap step was done, the next weekday at 07:30 (Saturday and Sunday are skipped); names the swap step's own disk. Switch "Next workday: take the swap disk to work" (default on).
 - This year: 12 cells January to December: done, skipped, missed (past, neither), open (this month, dashed ring), future (faint dot); "N of 12 months done". A tap on a skipped cell says the reason.
 - Skip: reasons Away, Ill, Disks elsewhere, Other (own text); the month has no reminders and no day-before notice; "Do the session after all" removes the skip (its id goes into removed). Two or more skips in a row give a care line. Today shows "Skipped: Away · next 27 April" instead of Start.
-- Calendar: one monthly repeating "Backup session" on the session day and hour, 1 hour, alert at start, link `amsbackup://session`; write-only access; "Update calendar" needs full access to find and move it (refused: it says how to move it by hand; gone: a new one is added). The event id is kept per device, so a Mac and an iPhone give two events. Unproven on a real device.
+- Calendar: one monthly repeating "Backup session" on the session day and hour, 1 hour, alert at start, link `amsbackup://session`; write-only access; "Update calendar" needs full access to find and move it (refused: it says how to move it by hand; gone: a new one is added). Since 0.6.4 the fact that it is in the calendar is shared (`Library.calendar: CalendarMark` day, hour, device, at; merge keeps the newest; `Rules.calendarState`), so a second device shows "In your calendar, added on X" and refuses to add again. The event id stays per device; Update on another device finds the event by title + link within -40/+70 days. A device that added it before 0.6.4 shares its old mark on first view of the card. Unproven on a real device.
 - PARAGON note: `amspara://capture?text=…&target=inbox`, "Backup session done 27 Mar 2027 (AMS Backup Manager). 4 of 5 copies fresh. Restore test: passed, compared by the Mac." Not compared: "passed, your word".
 - Lock Screen (iPhone, Live Activity): "Backup session · step 3 of 7", title and a bar; Dynamic Island compact "3/7". Updated on each step; ended at Finish and when the page closes. Unproven.
 - Year review "2026 in backups": shows in December (this year) and January (last year): sessions done of 12, restore tests passed (how many compared by the Mac), photo exports, months skipped, disks retired, longest time between sessions (the oldest a copy got is not kept); Share as text.
@@ -313,7 +313,7 @@ New optional fields only; an older file opens, and a 0.6 file opens in an older 
 - `MacReport`: `ssdUsedPercent`, `ssdSparePercent`, `ssdWarning`, `fileVaultOn`, `backblazeLast`, `backblazeRemaining`, `photosLibraryBytes`, `photosOriginalsHere`.
 - `Library`: `wordChecks` (id = key: macMiniUnique, iPhoneBackup, iPadBackup, twoStep, photosOriginals, backblaze, fileVault, oneUnplugged; answer, date), `skips`, `keyPlaces`, `retired`, `photoSizes`, `letterMadeAt`.
 - Merge: your-word answers the newest wins per key; key places the newest edit wins; skips, retired and sizes join by id (removed ids stay removed); `letterMadeAt` the latest.
-- Per device (not synced): the calendar event id, the menu bar switch.
+- Per device (not synced): the calendar event id, the menu bar switch. Shared: whether the calendar event exists (0.6.4).
 
 ### In-app guide (0.6)
 New part "On this Mac and where it shows" (picture guide-thismac). Picture names referenced by 0.6 texts: guide-thismac (new); retaken: guide-overview, guide-session, guide-disks, guide-box, guide-photos, guide-rescue, guide-keys.

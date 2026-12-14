@@ -269,6 +269,17 @@ public struct SizeSample: Codable, Identifiable, Equatable, Sendable {
     public init(id: UUID = UUID(), date: Date, bytes: Int64) { self.id = id; self.date = date; self.bytes = bytes }
 }
 
+/// The monthly "Backup session" event: which day and hour it was put in for, on which device, and when (0.6.4).
+public struct CalendarMark: Codable, Equatable, Sendable {
+    public var day: Int
+    public var hour: Int
+    public var device: String
+    public var at: Date
+    public init(day: Int, hour: Int, device: String, at: Date) { self.day = day; self.hour = hour; self.device = device; self.at = at }
+}
+
+public enum CalendarState: Equatable, Sendable { case notAdded, upToDate, changed }
+
 public struct Library: Codable, Equatable, Sendable {
     public var formatVersion: Int
     public var copies: [BackupCopy]
@@ -292,6 +303,8 @@ public struct Library: Codable, Equatable, Sendable {
     public var photoSizes: [SizeSample]
     /// When the yearly letter for the partner was last made.
     public var letterMadeAt: Date?
+    /// 0.6.4: the monthly calendar event, shared by all devices so it is added once.
+    public var calendar: CalendarMark?
 
     public static let currentFormat = 1
 
@@ -299,17 +312,17 @@ public struct Library: Codable, Equatable, Sendable {
                 sessions: [SessionRecord] = [], rescue: Rescue = Rescue(), settings: AppSettings = AppSettings(),
                 macReport: MacReport? = nil, removed: [UUID] = [], boxHealth: BoxHealth? = nil, box: BoxSettings? = nil,
                 wordChecks: [WordCheck] = [], skips: [SessionSkip] = [], keyPlaces: [KeyPlace] = [], retired: [RetiredDisk] = [],
-                photoSizes: [SizeSample] = [], letterMadeAt: Date? = nil) {
+                photoSizes: [SizeSample] = [], letterMadeAt: Date? = nil, calendar: CalendarMark? = nil) {
         self.formatVersion = Self.currentFormat
         self.copies = copies; self.photoExports = photoExports; self.restoreTests = restoreTests
         self.sessions = sessions; self.rescue = rescue; self.settings = settings; self.macReport = macReport; self.removed = removed
         self.boxHealth = boxHealth; self.box = box
         self.wordChecks = wordChecks; self.skips = skips; self.keyPlaces = keyPlaces; self.retired = retired
-        self.photoSizes = photoSizes; self.letterMadeAt = letterMadeAt
+        self.photoSizes = photoSizes; self.letterMadeAt = letterMadeAt; self.calendar = calendar
     }
 
     private enum Keys: String, CodingKey { case formatVersion, copies, photoExports, restoreTests, sessions, rescue, settings, macReport, removed, boxHealth, box,
-        wordChecks, skips, keyPlaces, retired, photoSizes, letterMadeAt }
+        wordChecks, skips, keyPlaces, retired, photoSizes, letterMadeAt, calendar }
 
     /// Tolerant: a missing part reads as empty, so an older file still opens.
     public init(from decoder: Decoder) throws {
@@ -332,6 +345,7 @@ public struct Library: Codable, Equatable, Sendable {
         retired = (try? c.decodeIfPresent([RetiredDisk].self, forKey: .retired)) ?? []
         photoSizes = (try? c.decodeIfPresent([SizeSample].self, forKey: .photoSizes)) ?? []
         letterMadeAt = try? c.decodeIfPresent(Date.self, forKey: .letterMadeAt)
+        calendar = (try? c.decodeIfPresent(CalendarMark.self, forKey: .calendar)) ?? nil
     }
 
     /// The plan agreed on 14 Dec 2026: five copies, none proven yet.

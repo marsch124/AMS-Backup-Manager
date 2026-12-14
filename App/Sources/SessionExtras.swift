@@ -49,28 +49,38 @@ import ActivityKit
 
 // MARK: 18 The session in the calendar
 
-/// Puts one repeating monthly event "Backup session" in the calendar and remembers it on this device,
-/// so it is not added twice; offers "Update calendar" when the day or hour changed.
+/// Puts one repeating monthly event "Backup session" in the calendar.
+/// 0.6.4: whether it is there is kept in the SHARED library (synced by iCloud), so a second device never adds it again.
+/// This device also keeps the event's own id, so it can move the event later without searching.
 @MainActor final class SessionCalendar: ObservableObject {
     static let idKey = "calendarEventID"
-    static let slotKey = "calendarEventSlot"
+    static let slotKey = "calendarEventSlot"   // before 0.6.4: this device only
     @Published var message: String?
-    @Published private(set) var slot: String? = UserDefaults.standard.string(forKey: SessionCalendar.slotKey)
     @Published var busy = false
 
-    enum State { case notAdded, upToDate, changed }
-    static func slotText(day: Int, hour: Int) -> String { "\(day)-\(hour)" }
-
-    func state(_ s: AppSettings) -> State {
-        guard let slot else { return .notAdded }
-        return slot == Self.slotText(day: s.sessionDay, hour: s.sessionHour) ? .upToDate : .changed
+    static var deviceName: String {
+        #if os(macOS)
+        return Host.current().localizedName ?? "the Mac"
+        #else
+        return UIDevice.current.userInterfaceIdiom == .pad ? "the iPad" : "the iPhone"
+        #endif
     }
 
-    private func remember(_ event: EKEvent, _ s: AppSettings) {
-        let text = Self.slotText(day: s.sessionDay, hour: s.sessionHour)
+    func state(_ store: Store) -> CalendarState { Rules.calendarState(store.library.calendar, settings: store.library.settings) }
+
+    /// A device that added the event before 0.6.4 says so once in the shared library.
+    func shareOldMark(_ store: Store) {
+        guard !store.isSample, store.library.calendar == nil, let old = UserDefaults.standard.string(forKey: Self.slotKey) else { return }
+        let parts = old.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2 else { return }
+        store.update { $0.calendar = CalendarMark(day: parts[0], hour: parts[1], device: Self.deviceName, at: store.now) }
+    }
+
+    private func remember(_ event: EKEvent, _ store: Store) {
+        let s = store.library.settings
         UserDefaults.standard.set(event.eventIdentifier, forKey: Self.idKey)
-        UserDefaults.standard.set(text, forKey: Self.slotKey)
-        slot = text
+        UserDefaults.standard.set("\(s.sessionDay)-\(s.sessionHour)", forKey: Self.slotKey)
+        store.update { $0.calendar = CalendarMark(day: s.sessionDay, hour: s.sessionHour, device: Self.deviceName, at: store.now) }
     }
 
     private func fill(_ event: EKEvent, _ s: AppSettings, now: Date) {
@@ -88,9 +98,13 @@ import ActivityKit
         event.addAlarm(EKAlarm(relativeOffset: 0))
     }
 
-    /// Adds the event. Only asks to write, never to read the calendar.
+    /// Adds the event. Only asks to write, never to read the calendar. Refuses when another device already added it.
     func add(store: Store) async {
         guard !store.isSample else { message = "Not in the practice round: your calendar is not touched."; return }
+        if let mark = store.library.calendar {
+            message = "Already in your calendar, added on \(mark.device). Your devices share one calendar, so it is not added again."
+            return
+        }
         busy = true; defer { busy = false }
         let es = EKEventStore()
         let granted = (try? await es.requestWriteOnlyAccessToEvents()) ?? false
@@ -101,11 +115,20 @@ import ActivityKit
         fill(event, store.library.settings, now: store.now)
         do {
             try es.save(event, span: .futureEvents)
-            remember(event, store.library.settings)
+            remember(event, store)
             message = "In your calendar: every month on day \(store.library.settings.sessionDay) at \(String(format: "%02d:00", store.library.settings.sessionHour))."
         } catch {
             message = "Could not add it: \(error.localizedDescription)"
         }
+    }
+
+    /// Finds the app's own event: by the id this device kept, else by its title and link (an event added on another device).
+    private func find(_ es: EKEventStore, now: Date) -> EKEvent? {
+        if let id = UserDefaults.standard.string(forKey: Self.idKey), let e = es.event(withIdentifier: id) { return e }
+        let from = now.addingTimeInterval(-40 * 86_400), to = now.addingTimeInterval(70 * 86_400)
+        let found = es.events(matching: es.predicateForEvents(withStart: from, end: to, calendars: nil))
+            .filter { $0.title == "Backup session" && $0.url?.absoluteString == "amsbackup://session" }
+        return found.first { $0.hasRecurrenceRules } ?? found.first
     }
 
     /// Moves the event to the new day and hour. Needs to find it, so it asks to see the calendar; refused = says so.
@@ -119,16 +142,17 @@ import ActivityKit
             message = "To move it, the app must see your calendar. Or move \"Backup session\" in Calendar to day \(s.sessionDay) at \(String(format: "%02d:00", s.sessionHour))."
             return
         }
-        guard let id = UserDefaults.standard.string(forKey: Self.idKey), let event = es.event(withIdentifier: id) else {
-            // The old event is gone (removed in Calendar): add a fresh one.
-            UserDefaults.standard.removeObject(forKey: Self.idKey); UserDefaults.standard.removeObject(forKey: Self.slotKey); slot = nil
+        guard let event = find(es, now: store.now) else {
+            // Not found anywhere (removed in Calendar): add a fresh one, once, for all devices.
+            UserDefaults.standard.removeObject(forKey: Self.idKey)
+            store.update { $0.calendar = nil }
             await add(store: store)
             return
         }
         fill(event, s, now: store.now)
         do {
             try es.save(event, span: .futureEvents)
-            remember(event, s)
+            remember(event, store)
             message = "Calendar updated: every month on day \(s.sessionDay) at \(String(format: "%02d:00", s.sessionHour))."
         } catch {
             message = "Could not update it: \(error.localizedDescription)"
@@ -144,7 +168,7 @@ struct CalendarCard: View {
         let s = store.library.settings
         let when = "Day \(s.sessionDay) of each month at \(String(format: "%02d:00", s.sessionHour))"
         Card("Your calendar", symbol: "calendar.badge.plus", color: Paint.session) {
-            switch cal.state(s) {
+            switch cal.state(store) {
             case .notAdded:
                 Text(when + ", one hour, with an alert.").font(.footnote).foregroundStyle(.subtle)
                 QuietButton("Put it in my calendar", symbol: "calendar.badge.plus", color: Paint.session, key: .cmd("d")) {
@@ -160,7 +184,7 @@ struct CalendarCard: View {
                 .disabled(cal.busy)
                 .accessibilityIdentifier("session-calendar-update")
             case .upToDate:
-                Label("In your calendar on this device: " + when.lowercased(), systemImage: "checkmark")
+                Label("In your calendar, added on \(store.library.calendar?.device ?? "this device"): " + when.lowercased(), systemImage: "checkmark")
                     .font(.footnote).foregroundStyle(.subtle)
                     .accessibilityIdentifier("session-calendar-done")
             }
@@ -169,6 +193,7 @@ struct CalendarCard: View {
                     .accessibilityIdentifier("session-calendar-message")
             }
         }
+        .onAppear { cal.shareOldMark(store) }
     }
 }
 

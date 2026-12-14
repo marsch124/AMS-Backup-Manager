@@ -235,3 +235,11 @@ extension Rules {
         return "So a broken disk or a mistake can't take your files."
     }
 }
+
+extension Rules {
+    /// Is the monthly event in the calendar, on any device, for today's day and hour? (0.6.4)
+    public static func calendarState(_ mark: CalendarMark?, settings: AppSettings) -> CalendarState {
+        guard let mark else { return .notAdded }
+        return mark.day == settings.sessionDay && mark.hour == settings.sessionHour ? .upToDate : .changed
+    }
+}

@@ -49,3 +49,20 @@ final class VerdictTests: XCTestCase {
         XCTAssertFalse(Rules.sessionWhy([]).contains("fire"))
     }
 }
+
+/// 0.6.4: one calendar event for all devices.
+final class CalendarMarkTests: XCTestCase {
+    func testMarkIsSharedAndNewestWins() {
+        var s = AppSettings(); s.sessionDay = 27; s.sessionHour = 17
+        XCTAssertEqual(Rules.calendarState(nil, settings: s), .notAdded)
+        let mac = CalendarMark(day: 27, hour: 17, device: "Mac", at: Date(timeIntervalSince1970: 100))
+        XCTAssertEqual(Rules.calendarState(mac, settings: s), .upToDate)
+        let phone = Library()                       // the iPhone never added it
+        var macLib = Library(); macLib.calendar = mac
+        XCTAssertEqual(Rules.merge(phone, macLib).calendar, mac)   // the iPhone now knows: no second event
+        let moved = CalendarMark(day: 3, hour: 9, device: "iPhone", at: Date(timeIntervalSince1970: 200))
+        var phoneLib = Library(); phoneLib.calendar = moved
+        XCTAssertEqual(Rules.merge(macLib, phoneLib).calendar, moved)
+        XCTAssertEqual(Rules.calendarState(moved, settings: s), .changed)
+    }
+}

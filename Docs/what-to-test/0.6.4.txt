@@ -1,0 +1,5 @@
+iPhone, iPad and Mac (update all first):
+- Session, Your calendar: put it in your calendar on one device.
+- On the other device the card now says In your calendar, added on ...; it does not offer to add it again.
+- Calendar app: only one Backup session each month.
+- Change the session day in Settings, then Update calendar on either device: the one event moves.

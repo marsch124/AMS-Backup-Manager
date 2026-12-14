@@ -433,6 +433,8 @@ public enum Rules {
         out.retired = join(a.retired, b.retired).filter { !out.removed.contains($0.id) }
         out.photoSizes = join(a.photoSizes, b.photoSizes).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         out.letterMadeAt = [a.letterMadeAt, b.letterMadeAt].compactMap { $0 }.max()
+        // 0.6.4: the newest calendar mark wins, so every device knows the event is already there.
+        out.calendar = [a.calendar, b.calendar].compactMap { $0 }.max { $0.at < $1.at }
         return out
     }
 }
