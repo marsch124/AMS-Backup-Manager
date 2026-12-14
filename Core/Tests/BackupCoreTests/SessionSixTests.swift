@@ -66,7 +66,8 @@ final class SessionSixTests: XCTestCase {
         let start = date(2027, 3, 27, 17)
         let steps = [SessionStep(id: "photos", title: "Export the photos", detail: "", symbol: "", copyID: nil)]
         var s = finished("2027-03", start, steps: steps); s.later = ["photos"]
-        lib.restoreTests = [RestoreTest(date: start.addingTimeInterval(600), passed: true, compared: true)]
+        lib.restoreTests = [RestoreTest(date: start.addingTimeInterval(600), passed: true, compared: true),
+                            RestoreTest(date: start.addingTimeInterval(900), passed: true, compared: false, folder: true)]   // the drill does not count
         let text = Rules.sessionSummary(lib, session: s, now: start)
         XCTAssertTrue(text.contains("27 Mar 2027"))
         XCTAssertTrue(text.contains("of 5 copies fresh"))

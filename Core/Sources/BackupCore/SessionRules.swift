@@ -148,7 +148,8 @@ extension Rules {
         let fresh = library.copies.filter { $0.setUp && status(of: $0, now: now).health == .good }.count
         var parts = ["Backup session done \(f.string(from: date)) (AMS Backup Manager)."]
         parts.append("\(fresh) of \(library.copies.count) copies fresh.")
-        let test = library.restoreTests.filter { $0.date >= session.startedAt }.max { $0.date < $1.date }
+        // The one-file test only: the yearly folder drill is never "compared" and has its own place (Rescue).
+        let test = library.restoreTests.filter { $0.date >= session.startedAt && $0.folder != true }.max { $0.date < $1.date }
         if let test {
             parts.append(test.passed ? (test.compared ? "Restore test: passed, compared by the Mac." : "Restore test: passed, your word.")
                                      : "Restore test: failed.")
