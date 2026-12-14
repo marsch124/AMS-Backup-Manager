@@ -310,6 +310,8 @@ public enum Rules {
                 items.append(CareItem(id: "old-\(copy.id)", title: "\(copy.name) is \(year - bought) years old", detail: "Disks wear out without warning. Plan a new one.", symbol: "hourglass"))
             }
         }
+        // 0.6 Mac checks: silent stop, disks filling up, the Mac's own disk, FileVault, photos growth.
+        items += MacChecks.careItems(library, now: now)
         return items
     }
 

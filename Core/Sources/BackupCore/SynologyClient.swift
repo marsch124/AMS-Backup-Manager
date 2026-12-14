@@ -81,8 +81,19 @@ public struct SynologyClient: Sendable {
         let sid = try await login(session, password: password)
         do {
             let answer = try await call(session, ["api": "SYNO.Storage.CGI.Storage", "version": "1", "method": "load_info", "_sid": sid])
+            // 0.6 extras: never fail the reading; anything not understood stays nil.
+            let share = try? await call(session, ["api": "SYNO.Core.Share", "version": "1", "method": "list", "additional": "[\"share_quota\"]", "_sid": sid])
+            var upgrade = try? await call(session, ["api": "SYNO.Core.Upgrade.Server", "version": "1", "method": "check", "_sid": sid])
+            if upgrade.flatMap(SynologyExtrasParser.update) == nil {
+                upgrade = try? await call(session, ["api": "SYNO.Core.Upgrade", "version": "1", "method": "basic_status", "_sid": sid])
+            }
             await logout(session, sid: sid)
-            do { return try SynologyStorageParser.parse(answer, readAt: now) }
+            do {
+                var health = try SynologyStorageParser.parse(answer, readAt: now)
+                health.timeMachineShare = share.flatMap(SynologyExtrasParser.timeMachineShare)
+                if let u = upgrade.flatMap(SynologyExtrasParser.update) { health.updateWaiting = u.waiting; health.updateVersion = u.version }
+                return health
+            }
             catch BoxParseError.apiError(let code) { throw code == 105 || code == 119 ? SynologyError.noPermission : SynologyError.badAnswer }
             catch { throw SynologyError.badAnswer }
         } catch {

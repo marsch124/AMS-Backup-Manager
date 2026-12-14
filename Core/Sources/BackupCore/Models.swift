@@ -65,6 +65,8 @@ public struct BackupCopy: Codable, Identifiable, Equatable, Sendable {
     /// The last time the Mac saw this disk plugged in.
     public var lastSeen: Date?
     public var freeBytes: Int64?
+    /// The disk's whole size, when the Mac saw it plugged in (0.6, for "92 % full"). Nil: not known.
+    public var totalBytes: Int64?
     public var boughtYear: Int?
     /// When the Mac last saw a run for this copy report a problem (Carbon Copy Cloner's note). Nil: none known.
     /// Only counts while it is newer than `lastBackup`.
@@ -74,11 +76,12 @@ public struct BackupCopy: Codable, Identifiable, Equatable, Sendable {
     public init(id: UUID = UUID(), name: String, kind: CopyKind, tool: Tool, place: Place, setUp: Bool = true,
                 volumeUUID: String? = nil, volumeName: String? = nil, tmDestinationID: String? = nil, cccTaskName: String? = nil,
                 lastBackup: Date? = nil, evidence: Evidence = .none, lastSeen: Date? = nil, freeBytes: Int64? = nil,
-                boughtYear: Int? = nil, lastFailure: Date? = nil, updatedAt: Date = Date()) {
+                boughtYear: Int? = nil, lastFailure: Date? = nil, updatedAt: Date = Date(), totalBytes: Int64? = nil) {
         self.id = id; self.name = name; self.kind = kind; self.tool = tool; self.place = place; self.setUp = setUp
         self.volumeUUID = volumeUUID; self.volumeName = volumeName; self.tmDestinationID = tmDestinationID
         self.cccTaskName = cccTaskName; self.lastBackup = lastBackup; self.evidence = evidence; self.lastSeen = lastSeen
         self.freeBytes = freeBytes; self.boughtYear = boughtYear; self.lastFailure = lastFailure; self.updatedAt = updatedAt
+        self.totalBytes = totalBytes
     }
 }
 
