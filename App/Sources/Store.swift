@@ -30,6 +30,8 @@ final class Store: ObservableObject {
         let local = Self.localURL()
         if let data = try? Data(contentsOf: local), let lib = try? Self.decoder.decode(Library.self, from: data) { library = lib }
         fileURL = local
+        // The widget gets this device's figures at once, also when iCloud is off or slow.
+        WidgetBridge.publish(library)
         Task { await findCloud() }
     }
 

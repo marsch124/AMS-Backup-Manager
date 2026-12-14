@@ -16,7 +16,10 @@ enum WidgetBridge {
         // Same facts as the last time: nothing to write, nothing to redraw.
         if var a = last { a.writtenAt = snap.writtenAt; if a == snap { return } }
         last = snap
-        WidgetSnapshotStore.write(snap)
+        let ok = WidgetSnapshotStore.write(snap)
+        #if DEBUG
+        NSLog("WIDGETBRIDGE write ok=%d status=%d", ok ? 1 : 0, WidgetSnapshotStore.lastStatus)
+        #endif
         WidgetCenter.shared.reloadAllTimelines()
         #endif
     }

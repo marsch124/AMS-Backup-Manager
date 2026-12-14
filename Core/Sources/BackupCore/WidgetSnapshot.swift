@@ -127,16 +127,20 @@ public enum WidgetSnapshotStore {
         return try? decoder.decode(WidgetSnapshot.self, from: data)
     }
 
-    /// true: written. false: nothing changed or the Keychain refused.
+    /// The Keychain's answer to the last write (0 = fine), for the app's own check.
+    public nonisolated(unsafe) static var lastStatus: Int32 = 0
+
+    /// true: written. false: the Keychain refused.
     @discardableResult
     public static func write(_ snapshot: WidgetSnapshot) -> Bool {
         guard let data = try? encoder.encode(snapshot) else { return false }
         let update = SecItemUpdate(query() as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        if update == errSecSuccess { return true }
+        if update == errSecSuccess { lastStatus = 0; return true }
         var add = query()
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        lastStatus = SecItemAdd(add as CFDictionary, nil)
+        return lastStatus == errSecSuccess
     }
     #else
     public static func read() -> WidgetSnapshot? { nil }

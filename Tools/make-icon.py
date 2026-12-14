@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 S = 1024
 SS = 4                      # supersampling for smooth edges
 W = 54 * SS
-BLUE = (0x2A, 0x5F, 0xB8)
+BLUE = (0x4A, 0x55, 0xD9)   # the app's calm indigo
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "App", "Resources", "Assets.xcassets")
 SET = os.path.join(ROOT, "AppIcon.appiconset")
 rnd = random.Random(7)
@@ -47,30 +47,31 @@ pts += bez((cx-285, 600), (cx-240, 730), (cx-120, 820), (cx, bottom))           
 pts += bez((cx, bottom), (cx+120, 820), (cx+240, 730), (cx+285, 600))                 # point to right
 pts += bez((cx+285, 600), (cx+305, 560), (cx+300, 430), (cx+300, sh_top+10))          # right side
 pts += bez((cx+300, sh_top+10), (cx+200, sh_top-10), (cx+90, sh_top-20), (cx, top-2)) # top-right shoulder
-pts = wobble(pts, 7)
+pts = wobble(pts, 2)
 pts = [(x*k, y*k) for x, y in pts]
 stroke(d, pts)
 
-# circular arrow: ~270 degrees, centre (512, 520), radius 150
-ccx, ccy, R = 520, 485, 160
-start, end = -70, 185          # degrees, going clockwise on screen (increasing angle)
+# circular arrow, centred in the shield: a 285 degree arc that ends in a clean, symmetric arrowhead.
+ccx, ccy, R = cx, 492, 138
+start, end = -50, 215          # degrees, clockwise on screen
 arc = []
-n = 90
+n = 120
 for i in range(n+1):
     a = math.radians(start + (end-start)*i/n)
     arc.append((ccx + R*math.cos(a), ccy + R*math.sin(a)))
-arc = wobble(arc, 3)
-# arrowhead at the end, pointing along the tangent
 a = math.radians(end)
 tip = (ccx + R*math.cos(a), ccy + R*math.sin(a))
-tx, ty = -math.sin(a), math.cos(a)      # tangent (clockwise)
-nx, ny = math.cos(a), math.sin(a)       # outward normal
-L = 95
-tip2 = (tip[0] + tx*14, tip[1] + ty*14)
-h1 = (tip2[0] - tx*L + nx*L*0.75, tip2[1] - ty*L + ny*L*0.75)
-h2 = (tip2[0] - tx*L - nx*L*0.75, tip2[1] - ty*L - ny*L*0.75)
+# The head points along the chord of the last stretch (a little outward of the tangent), so that
+# neither barb hides in the curve and the head reads straight.
+b = a - math.radians(28)
+tx, ty = -math.sin(b), math.cos(b)
+nx, ny = math.cos(b), math.sin(b)
+L = 88
+# The head sits ON the line: both barbs the same length, at the same angle either side of the travel line.
+h1 = (tip[0] - tx*L + nx*L*0.78, tip[1] - ty*L + ny*L*0.78)
+h2 = (tip[0] - tx*L - nx*L*0.78, tip[1] - ty*L - ny*L*0.78)
 stroke(d, [(x*k, y*k) for x, y in arc])
-stroke(d, [(x*k, y*k) for x, y in [h1, tip2, h2]])
+stroke(d, [(x*k, y*k) for x, y in [h1, tip, h2]])
 
 img = img.resize((S, S), Image.LANCZOS).convert("RGB")
 os.makedirs(SET, exist_ok=True)

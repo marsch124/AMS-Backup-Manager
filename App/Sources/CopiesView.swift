@@ -272,7 +272,7 @@ struct MacSeesView: View {
     private var clonerButton: some View {
         VStack(alignment: .leading, spacing: 6) {
             if probe.clonerNote == .missing || probe.clonerNote == .empty {
-                MainButton("Show the installer", symbol: "shippingbox.fill", color: Paint.disks) {
+                MainButton("Show the installer", symbol: "shippingbox.fill", color: Paint.of(.clone)) {
                     if let url = Bundle.main.url(forResource: "Install Clone Note", withExtension: "command") {
                         installerMissing = false
                         NSWorkspace.shared.activateFileViewerSelecting([url])
