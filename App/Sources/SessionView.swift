@@ -18,7 +18,7 @@ struct SessionView: View {
     @StateObject private var voice = StepVoice()
     @State private var practiceNote: String?
 
-    enum SessionSheet: String, Identifiable { case restore, photos, tell, skip, review; var id: String { rawValue } }
+    enum SessionSheet: String, Identifiable { case restore, photos, tell, skip, review, questions; var id: String { rawValue } }
 
     private var month: String { Rules.monthKey(store.now) }
     private var record: SessionRecord? { store.library.sessions.last { $0.month == month } }
@@ -59,6 +59,9 @@ struct SessionView: View {
                 if let i = lib.sessions.lastIndex(where: { $0.month == month }) { lib.sessions[i].annaTold = true } } }
             case .skip: SkipSheet(month: month)
             case .review: YearReviewView(year: reviewYear ?? Rules.calendar.component(.year, from: store.now))
+            case .questions:
+                // The questions due now; if none is left (answered elsewhere meanwhile), the step is simply done.
+                QuestionsSheet(keys: Rules.dueQuestions(store.library, now: store.now)) { mark("questions", done: true) }
             }
         }
         // 11 and 19: the step at hand is read aloud and shown on the Lock Screen; both stop when the page goes.
@@ -182,8 +185,22 @@ struct SessionView: View {
     private func startPage(wide: Bool, width: CGFloat) -> some View {
         let all = steps
         return layout(wide: wide) {
-            StepBarCard(title: monthTitle, count: "\(all.count) steps", marks: all.map { _ in .todo },
-                        why: Rules.sessionWhy(all), note: "About 20 minutes, plus waiting for the disks.")
+            let catchUp = Rules.needsCatchUp(store.library, now: store.now)
+            StepBarCard(title: catchUp ? "Catch-up session" : monthTitle, count: "\(all.count) steps", marks: all.map { _ in .todo },
+                        why: Rules.sessionWhy(all),
+                        note: catchUp ? "A copy is more than \(Rules.catchUpDays) days old. Start in the evening: the slow disks go first and may run for hours."
+                                      : "About 20 minutes, plus waiting for the disks.")
+                .accessibilityIdentifier(catchUp ? "session-catch-up" : "session-card")
+            if let plan = store.library.away, Rules.isAway(store.library, now: store.now) {
+                let back = Rules.returnEvening(plan, hour: store.library.settings.sessionHour)
+                Label("You are away. The first session is the evening you are back: \(back.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(back.formatted(date: .omitted, time: .shortened)).",
+                      systemImage: "airplane.arrival")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading).glass(radius: 16)
+                    .padding(.top, 10)
+                    .accessibilityIdentifier("session-away")
+            }
             MainButton("Start session", symbol: "play.fill", color: Paint.session, key: .cmdReturn) {
                 let r = newRecord(); store.update { $0.sessions.append(r) }
                 store.practiced("session")
@@ -230,7 +247,7 @@ struct SessionView: View {
         var next = Rules.nextSession(after: store.now, day: s.sessionDay, hour: s.sessionHour)
         if Rules.monthKey(next) == month { next = Rules.nextSession(after: next, day: s.sessionDay, hour: s.sessionHour) }
         return layout(wide: wide) {
-            StepBarCard(title: "Skipped: \(skip.reason)", count: "", marks: [.later],
+            StepBarCard(title: "Skipped: \(skip.reason)", count: "", marks: [],
                         why: "No reminders this month.", note: "Next session \(next.formatted(.dateTime.weekday(.wide).day().month(.wide))).")
                 .accessibilityIdentifier("session-skipped")
             QuietButton("Do the session after all", symbol: "play.fill", color: .white, onGlass: true) {
@@ -258,7 +275,8 @@ struct SessionView: View {
         let current = all.first { !record.done.contains($0.id) && !record.later.contains($0.id) }
         let after = current.flatMap { c in all.drop { $0.id != c.id }.dropFirst().first { !record.done.contains($0.id) && !record.later.contains($0.id) } }
         let marks: [StepMark] = all.map { s in
-            record.done.contains(s.id) ? .done : (record.later.contains(s.id) ? .later : (s.id == current?.id ? .now : .todo))
+            // B13: three kinds only — done, now, to do (a put-off step is still to do).
+            record.done.contains(s.id) ? .done : (s.id == current?.id ? .now : .todo)
         }
         let number = min(handled.count + 1, all.count)
         return layout(wide: wide) {
@@ -479,8 +497,8 @@ struct SessionView: View {
         // The bar follows the record's own steps in order when it kept them; older records fall back to their two lists.
         let kept = (record.steps ?? []).filter { record.done.contains($0.id) || record.later.contains($0.id) }
         let marks: [StepMark] = kept.isEmpty
-            ? Array(repeating: .done, count: record.done.count) + Array(repeating: .later, count: record.later.count)
-            : kept.map { record.done.contains($0.id) ? .done : .later }
+            ? Array(repeating: .done, count: record.done.count) + Array(repeating: .todo, count: record.later.count)
+            : kept.map { record.done.contains($0.id) ? .done : .todo }
         let doneCount = marks.filter { $0 == .done }.count
         let titles = (record.steps ?? [])
         let putOff = record.later.map { id in titles.first { $0.id == id }?.title ?? id }
@@ -536,6 +554,7 @@ struct SessionView: View {
         case "restore": return "Bring one file back"
         case "photos": return "Note the export"
         case "tell": return "Write the message"
+        case "questions": return "Answer the questions"
         default: return "Done, next step"
         }
     }
@@ -545,6 +564,7 @@ struct SessionView: View {
         case "restore": return "arrow.uturn.backward"
         case "photos": return "square.and.pencil"
         case "tell": return "message.fill"
+        case "questions": return "hand.raised.fill"
         default: return "checkmark"
         }
     }
@@ -554,6 +574,7 @@ struct SessionView: View {
         case "restore": sheet = .restore
         case "photos": sheet = .photos
         case "tell": sheet = .tell
+        case "questions": sheet = .questions
         default:
             if step.id == "swap" {
                 // The disk at home goes to work, the other one comes home.
@@ -610,7 +631,7 @@ struct SessionView: View {
         guard all.count >= 3 else { return }
         if args.contains("-skipSheet") { DispatchQueue.main.async { sheet = .skip } }
         if args.contains("-yearReview") { DispatchQueue.main.async { sheet = .review } }
-        for s in ["restore", "photos", "tell", "skip", "review"] { DebugSheet.open(s) { sheet = SessionSheet(rawValue: s) } }
+        for s in ["restore", "photos", "tell", "skip", "review", "questions"] { DebugSheet.open(s) { sheet = SessionSheet(rawValue: s) } }
         if args.contains("-session-skipped") {
             let skip = SessionSkip(month: month, reason: "Away", at: store.now)
             store.update { $0.skips.append(skip) }
@@ -629,7 +650,7 @@ struct SessionView: View {
 }
 
 /// 0.6.1: the session's card instead of a ring — the month, a count, one bar piece per step and why it is done.
-/// Done = solid white, put off = faint with a clock, the step at hand = half lit and outlined, still to do = faint.
+/// 0.7: three kinds of piece — done = solid white, the step at hand = half lit and outlined, still to do (also put off) = faint.
 struct StepBarCard: View {
     var title: String
     var count: String
@@ -666,7 +687,6 @@ struct StepBarCard: View {
         case .done: shape.fill(.white)
         case .now: shape.fill(.white.opacity(0.5)).overlay(shape.strokeBorder(.white, lineWidth: 1.5))
         case .todo: shape.fill(.white.opacity(0.22))
-        case .later: shape.fill(.white.opacity(0.22)).overlay(Image(systemName: "clock.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white))
         }
     }
 }
@@ -718,18 +738,50 @@ struct RestoreSheet: View {
     @State private var picking: Int?
     @State private var round = 0
     @State private var needCopy = false
+    /// B6 (0.7): the file comes from the internet copy, downloaded from Backblaze's website.
+    @State private var fromInternet = false
+    private var internetCopy: BackupCopy? { store.library.copies.first { $0.kind == .internet && $0.setUp } }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Card("Which copy did the file come from?", symbol: "externaldrive.fill", color: Paint.disks) {
-                        Picker("Copy", selection: $copyID) {
-                            Text("Choose").tag(UUID?.none)
-                            ForEach(store.library.copies.filter(\.setUp)) { Text($0.name).tag(UUID?.some($0.id)) }
+                    Picker("From", selection: $fromInternet) {
+                        Text("From a disk").tag(false)
+                        Text("From the internet copy").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityIdentifier("restore-source")
+                    .onChange(of: fromInternet) { _, net in copyID = net ? internetCopy?.id : nil; verdict = nil }
+                    if fromInternet {
+                        Card("Download one file from the internet copy", symbol: "cloud.fill", color: Paint.of(CopyKind.internet)) {
+                            if internetCopy == nil {
+                                Label("The internet copy is not set up yet: its tile on Today has the guided start.", systemImage: "questionmark.circle.fill")
+                                    .font(.footnote.weight(.semibold)).partColor(Paint.of(Health.unknown))
+                                    .accessibilityIdentifier("restore-internet-missing")
+                            }
+                            ForEach(Array(["Sign in at backblaze.com and choose View/Restore Files.",
+                                           "Pick one file you know and download it.",
+                                           Self.canCompare ? "Then choose both files below: the Mac compares them byte for byte."
+                                                           : "Compare it with the original yourself: on the iPhone and iPad this is your word."].enumerated()), id: \.offset) { i, line in
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text("\(i + 1)").font(.footnote.weight(.bold)).foregroundStyle(.white)
+                                        .frame(width: 22, height: 22).background(Readable.fill(Paint.of(CopyKind.internet)), in: Circle())
+                                    Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                         }
-                        .labelsHidden()
-                        .accessibilityIdentifier("restore-copy")
+                        .accessibilityIdentifier("restore-internet-steps")
+                    } else {
+                        Card("Which copy did the file come from?", symbol: "externaldrive.fill", color: Paint.disks) {
+                            Picker("Copy", selection: $copyID) {
+                                Text("Choose").tag(UUID?.none)
+                                ForEach(store.library.copies.filter { $0.setUp && $0.kind != .internet }) { Text($0.name).tag(UUID?.some($0.id)) }
+                            }
+                            .labelsHidden()
+                            .accessibilityIdentifier("restore-copy")
+                        }
                     }
                     #if os(macOS)
                     Card("Compare on this Mac", symbol: "equal.circle.fill", color: Paint.restore) {
@@ -761,7 +813,7 @@ struct RestoreSheet: View {
                                 .accessibilityIdentifier("restore-failed")
                         }
                         if copyID == nil && needCopy {
-                            Label("Choose the copy first, at the top.", systemImage: "arrow.up.circle.fill")
+                            Label(fromInternet ? "Set up the internet copy first: its tile on Today has the guided start." : "Choose the copy first, at the top.", systemImage: "arrow.up.circle.fill")
                                 .font(.footnote.weight(.semibold)).partColor(Paint.of(.late))
                                 .accessibilityIdentifier("restore-need-copy")
                         } else {
@@ -794,6 +846,12 @@ struct RestoreSheet: View {
         .frame(minWidth: 480, minHeight: 420)
         #endif
     }
+
+    #if os(macOS)
+    static let canCompare = true
+    #else
+    static let canCompare = false
+    #endif
 
     private func compare() {
         guard let a = original, let b = restored else { return }
@@ -987,4 +1045,4 @@ private extension View {
 }
 
 /// How a step stands in the session's step bar.
-enum StepMark { case done, later, now, todo }
+enum StepMark { case done, now, todo }

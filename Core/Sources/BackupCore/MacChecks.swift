@@ -130,7 +130,9 @@ public enum MacChecks {
     /// true: never said, or said longer ago than the interval: ask again.
     public static func wordDue(_ check: WordCheck?, everyMonths: Int, now: Date) -> Bool {
         guard let check else { return true }
-        guard let due = Rules.calendar.date(byAdding: .month, value: everyMonths, to: check.confirmedAt) else { return true }
+        // 0.7: "Not sure" is asked again at the next monthly session.
+        let months = check.sure ? everyMonths : min(everyMonths, 1)
+        guard let due = Rules.calendar.date(byAdding: .month, value: months, to: check.confirmedAt) else { return true }
         return now >= due
     }
 
@@ -163,7 +165,7 @@ public enum MacChecks {
                                       detail: "A lost Mac can then be read by anyone. Switch it on in System Settings, Privacy & Security.", symbol: "lock.open.fill"))
             }
         }
-        if library.macReport?.fileVaultOn == nil, word(library, .fileVault)?.answer == false {
+        if library.macReport?.fileVaultOn == nil, word(library, .fileVault).map({ $0.sure && !$0.answer }) == true {
             items.append(CareItem(id: "filevault", title: "FileVault is off on this Mac",
                                   detail: "Your word. Switch it on in System Settings, Privacy & Security.", symbol: "lock.open.fill"))
         }

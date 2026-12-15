@@ -127,7 +127,7 @@ public enum Rules {
     private static func setUpAction(_ copy: BackupCopy) -> String {
         switch copy.kind {
         case .mirrorBox: return "Buy the box, put in the two disks, then choose it in Time Machine."
-        case .internet: return "Start the internet backup, then switch this on in Disks."
+        case .internet: return "Open it for the guided start: four short steps."
         default: return "Set this copy up, then switch it on in Disks."
         }
     }
@@ -201,8 +201,8 @@ public enum Rules {
         if swapDisksTogether(library) {
             return Headline(health: .soon, title: title, subtitle: "Both swap disks are in one place", focus: nil)
         }
-        // A date the app did not check itself is your word. The internet copy cannot be checked yet, so it is let through.
-        if let word = live.first(where: { $0.evidence != .app && $0.kind != .internet }) {
+        // A date the app did not check itself is your word. 0.7: the internet copy too — the Mac can read Backblaze now.
+        if let word = live.first(where: { $0.evidence != .app }) {
             return Headline(health: .soon, title: title, subtitle: "Your word only: \(word.name)", focus: word.id)
         }
         return Headline(health: .good, title: "All \(total) copies are fresh and proven", subtitle: "Nothing to do", focus: nil)
@@ -283,8 +283,15 @@ public enum Rules {
            library.copies.contains(where: { $0.kind == .swapDisk && $0.setUp && $0.id != home.id }) {
             steps.append(SessionStep(id: "swap", title: "Pack \(home.name) for work", detail: "Take it to work and bring the other one home.", symbol: "bag.fill", copyID: home.id))
         }
+        // 0.7 (B8): the your-word questions that are due, together as one optional step.
+        let questions = dueQuestions(library, now: now)
+        if !questions.isEmpty {
+            steps.append(SessionStep(id: "questions", title: questions.count == 1 ? "1 quick question" : "\(questions.count) quick questions",
+                                     detail: "Yes, No or Not sure. Optional: Later skips them.", symbol: "hand.raised.fill", copyID: nil))
+        }
         steps.append(SessionStep(id: "tell", title: "Message to \(library.settings.partnerName)", detail: "One tap. It says what is safe and what was not checked.", symbol: "message.fill", copyID: nil))
-        return steps
+        // 0.7 (B4): after a long gap the slow disks go first.
+        return needsCatchUp(library, now: now) ? catchUpOrder(steps, library: library) : steps
     }
 
     // MARK: Only for your devices
@@ -435,6 +442,11 @@ public enum Rules {
         out.letterMadeAt = [a.letterMadeAt, b.letterMadeAt].compactMap { $0 }.max()
         // 0.6.4: the newest calendar mark wins, so every device knows the event is already there.
         out.calendar = [a.calendar, b.calendar].compactMap { $0 }.max { $0.at < $1.at }
+        // 0.7: away and the internet start, newest change wins; unknown parts kept from both; the newer format stays.
+        out.away = [a.away, b.away].compactMap { $0 }.max { $0.updatedAt < $1.updatedAt }
+        out.internetSetup = [a.internetSetup, b.internetSetup].compactMap { $0 }.max { $0.updatedAt < $1.updatedAt }
+        out.extras = b.extras.merging(a.extras) { mine, _ in mine }
+        out.formatVersion = max(a.formatVersion, b.formatVersion)
         return out
     }
 }

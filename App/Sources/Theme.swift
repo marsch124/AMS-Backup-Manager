@@ -21,6 +21,7 @@ enum Paint {
     static let partner = Color(red: 0.78, green: 0.20, blue: 0.30)    // crimson
     static let paragon = Color(red: 0.95, green: 0.45, blue: 0.40)    // PARAGON's coral
     static let practice = Color(red: 0.14, green: 0.13, blue: 0.30)   // ink: the practice bar, used for nothing else
+    static let away = Color(red: 0.52, green: 0.20, blue: 0.48)       // plum: away and the trip checklist (0.7)
     /// The iPhone's accent (tab bar, pickers, Cancel / Save on white sheets): violet, deep by day and light by night,
     /// so its words read at 4.5 : 1 or better on white and on the night sheet (0.6.2; was one violet, 4.1 by day and 3.3 by night).
     static let accent: Color = {

@@ -215,7 +215,7 @@ Every shortcut works wherever there is a keyboard (Mac, iPad); the grey key sign
 
 | Where | Key | Does |
 |---|---|---|
-| Everywhere | ⌘1 … ⌘7 | Today, Session, Copies, Photos, Mirror box, Rescue, Settings |
+| Everywhere | ⌘1 … ⌘7 (0.7: ⌘1 … ⌘6, see Keys 0.7) | Today, Session, Copies, Photos, Mirror box, Rescue, Settings |
 | Any sheet | esc / ⌘S | Cancel (or Done, Back) / Save |
 | Today | ⌘↩ | Start or go on with the session |
 | Today, Copies | 1 … 9 | Open that copy |
@@ -334,3 +334,67 @@ Backblaze reading (not installed), the mirror box size limit and update (box not
 
 ## 0.6.3 — Rescue colour (14 Dec 2026)
 - `Paint.rescue` is navy ink (0.14, 0.28, 0.50); was brown (0.55, 0.38, 0.20), which by day read almost like amber "Soon" text. Printed rescue paper headings navy (0.12, 0.25, 0.45). Health colours (green, amber, red, grey) keep their one meaning each.
+
+## Version 0.7 (15 Dec 2026) — his 11 picks of 15 Dec (B1–B4, B6, B8–B13; B5 and B7 dropped)
+
+### Stored data: format 2
+- `Library.currentFormat = 2`. Every save writes format 2. A 0.6.x build that reads format 2 shows "Another device runs a newer version. Update this one to save changes." and writes nothing, so it can never drop the 0.7 parts. Update iPhone, iPad and Mac together.
+- New, all optional: `Library.away: AwayPlan?` (`on`, `until` = the return day at 12:00 local, so another time zone still reads the same day, `updatedAt`), `Library.internetSetup: InternetSetup?` (`signedUpAt`, `installedAt`, `updatedAt`), `AppSettings.lossLimitDays` (default 7, at least 1), `WordCheck.unsure: Bool?` (true = "Not sure"; then `answer` means nothing).
+- Unknown top-level keys are read into `Library.extras` (`JSONValue`) and written back unchanged; merge keeps the extras of both sides (this device's wins on a clash) and the higher `formatVersion`. `away` and `internetSetup`: the newer `updatedAt` wins.
+- Data test `testUnknownPartsAndFormatSurvive`.
+
+### B3 If the Mac died now
+- `Rules.newestCopy`: the set-up copy with the newest `lastBackup` that is not blind (a Time Machine date the Mac can no longer read). Your-word dates count (it is still a copy).
+- `Rules.lossLine` / `lossWords(newest:limit:now:)`: "Your newest copy is 64 days old; your limit is 7 days." ("is from today", "is 1 day old"; none: "No copy has a date yet; your limit is 7 days."). `over` = older than the limit or no date.
+- Shown on Today's card under "N of M copies fresh" (caption IF THE MAC DIED NOW), in the medium widget (instead of the sentence; `WidgetSnapshot.newest` + `limitDays`, worked out for the day it draws) and in the Mac menu bar menu. The same figure everywhere; no second age beside it.
+- `Rules.todayVerdict` is the one verdict rule (Today, menu bar): `verdict(… withinLimit:)` — newest copy older than the limit is never Safe. Data test `testNewestCopyAgainstLimit`.
+- Setting: Settings › Session › Most work you can lose (edit sheet picker 1–31 days).
+
+### B2 Away until a date
+- `AwaySheet` (Today "I'm away…", Settings › Session "I'm away", Today's away line): switch I'm away (aeroplane, plum `Paint.away`), the return day in Apple's graphical calendar (from today on). No day is guessed: until he taps a day the row says "Pick the day below" and Save explains "Pick the day you are back first." Cancel / Save (esc / ⌘S). Link: Before a trip.
+- `Rules.isAway`: on, and now is before the end of the return day. After that the plan is simply over.
+- While away: `Rules.plannedReminders` drops every notice before the end of the return day and adds `session-back` at the return day at the session hour (not when that month's session is already done or skipped; Today then shows the done line); a change of `away` from another device re-plans the reminders at once: "Welcome back. Tonight is your first backup session since the trip." Today: an away line (`Rules.awaySentence`: "Away until Saturday 3 April. The home copies wait until you are back." + `awayCounts`: the internet copy counts now, or the newest copy left behind) and, instead of the session button, "First session: <day>, <time>". Session's start page says the same. The verdict is untouched (`testAwayNeverMakesSafe`, `testAwayRestsRemindersAndPlansReturnEvening`).
+- The reminder plan moved from the app into `Rules.plannedReminders` (same rules as before plus away).
+
+### B10 Before a trip
+- `TripChecklistSheet` from Today ("Before a trip", suitcase) and the Away page. Ticks (not stored): Run Time Machine to the swap disk at home (or the box), Run the clone, Check the internet copy is running — each with its real age pill. Swap disk: Take it with me / Leave it at home (segmented; a line says what each means). While you are away: the away sentence, or Set Away until. One Done (esc): nothing on this page is saved.
+
+### B1 Guided start of the internet copy
+- The internet copy that is not set up opens `InternetStartSheet` from its Today tile, and its dial has "Start it, step by step". `Rules` set-up action: "Open it for the guided start: four short steps."
+- Four numbered steps (sky blue of the internet copy): 1 Sign up at Backblaze (Open backblaze.com; "I have signed up" = your word with its day), 2 Install it ("It is installed", your word), 3 Photos originals on this Mac (the one `WordCheckRow`), 4 Let the first upload run — watched: Mac `probe.backblaze` found → "Checked by the app: the last backup finished …"; not found → "Not seen yet: Backblaze writes its record after the first finished backup."; unreadable → "Can't check …"; iPhone/iPad: the Mac's report, else "Can't check here: only the Mac can read Backblaze."
+- `Rules.headline` no longer lets the internet copy through on your word (0.7): told = "Your word only", never Safe. The menu bar mark uses `todayVerdict`; the widget title says "Older than your limit" instead of "All fresh and proven" when the newest copy is past the limit.
+- Count the internet copy (⌘↩): without a finished backup read, the first tap only explains ("Tap again to count it anyway, as your word only"); then it sets `setUp`; with a read date → `lastBackup` = that date, evidence app; without → now, evidence told (your word). Adds an internet copy if none exists. The app never signs up, pays or installs.
+- Unproven until Backblaze is installed: the record path and its format (0.6 reader).
+
+### B4 Catch-up session
+- `Rules.needsCatchUp`: a set-up copy the session can reach (not the internet copy, not the swap disk at work) whose last backup is more than 45 days old. `sessionSteps` then uses `catchUpOrder`: swap disk(s) at home (Time Machine) first + "Catch-up: this may run all night, so start it in the evening.", then the clone + "Catch-up: this may take 1 to 3 hours.", then the one-file test + "About 10 minutes.", then the rest in the usual order. The start card's title is "Catch-up session" with the reason. Data test `testCatchUpOrderAfter45Days`.
+
+### B6 Restore test from the internet copy
+- Restore sheet: segmented From a disk / From the internet copy. Internet: three numbered lines (sign in, View/Restore Files, download one file; compare). On the Mac the compare buttons prove it (evidence compared); on iPhone/iPad only It came back fine / It did not work = your word. Without a set-up internet copy a tap says to start it first.
+
+### B8 N quick questions
+- `Rules.dueQuestions`: in order Mac mini, FileVault (left out when the Mac read FileVault), iPhone backup, iPad backup, two-step sign-in, one copy unplugged, Photos originals; due by `MacChecks.wordDue` (Not sure: again after one month). When any is due the session gets the step `questions` "N quick questions" (raised hand) before the message; Later skips it. Its main button "Answer the questions" opens `QuestionsSheet`: each question with its where-to-look line and Yes / No / Not sure; Cancel / Save; unanswered ones stay due. `RescueRules.notSure`. `WordCheckRow` shows "Not sure · said … · asked again next session". Data test `testQuestionsDueSet`.
+
+### B9 Also waiting: three at most
+- `Rules.waitingRank` (0 the Mac's own disk wearing out, Time Machine gone quiet; 1 mirror box, a filling disk, FileVault off, the one switch; 2 restore test, both swap disks together, photos running out of room; 3 the Mac not reporting, Apple update, photo export; 4 old disk, yearly drill; 5 the rest e.g. the letter). `waitingSplit` keeps ties in their order and shows three; a line "N more" (chevron) opens the rest in place, "Show the three most urgent" folds them. Data test `testThreeAtMostInUrgencyOrder`.
+
+### B11 Practice tucked away
+- Practice is only the last row of Settings (key P there). Gone: the first-start offer (`PracticeOffer`, `practiceOffered`), the Practice button on reminders, the Practice line on Today. Reminders carry one button, Open the session (`open-session`). The "You're ready" card points to Settings.
+
+### B12 Photos joins Copies
+- Copies has a row "Photo export · Every 3 months · <quarter>" with `StatusPill(photosStatus)`; key = the number after the copies (6 with five copies). iPhone/iPad: pushes Photos inside More › Copies; Mac: opens Photos in place on Copies with a back capsule "Copies esc". Photos left More and the Mac side list. Mac pages ⌘1–⌘6: Today, Session, Copies, Mirror box, Rescue, Settings. `Nav.go(.photos)` still works (care lines, practice).
+
+### B13 Signs without repeats, step bar of three
+- `StepMark` = done, now, todo; a put-off step is drawn as to do. Signs in this app: 24 rows, each sign once: four colours with their marks (green tick, amber clock, red cross, grey question mark, each covering Today's card, tiles, rows, menu bar, widget), the dial notch, seal, hand, house, building, cloud, main button, key sign, three bar pieces, four year-strip marks, speaker, numbered circle, wrench, aeroplane (Away), the practice bar.
+
+### Keys (0.7)
+| Where | Key | Does |
+|---|---|---|
+| Everywhere (Mac) | ⌘1 … ⌘6 | Today, Session, Copies, Mirror box, Rescue, Settings |
+| Copies | 6 (number after the copies) / esc | Open Photos / back to Copies |
+| Internet start | ⌘↩ / esc | Count the internet copy / Done |
+| Away, Questions | ⌘S / esc | Save / Cancel |
+| Before a trip | esc | Done |
+
+### Screen tests (0.7)
+- `testSevenScreens`: Today's loss line; I'm away… opens `away-switch`; Before a trip opens `screen-trip`; Copies shows `disk-card-photos` and it opens Photos; with `-gap` the internet tile opens `screen-internet-start`; `-sheet questions` opens `screen-questions`.

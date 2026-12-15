@@ -1,0 +1,18 @@
+Update iPhone, iPad and Mac together: 0.7 saves a new data format; an older copy saves nothing until updated.
+
+iPhone and iPad:
+- Today: the card says If the Mac died now: your newest copy's age and your limit (7 days). Settings › Session › Most work you can lose changes the limit.
+- Today: I'm away… pick the day you are back, Save. Today says the home copies wait and which copy counts; the session line says the first session is that evening.
+- Today: Before a trip: tick the list, choose take or leave the swap disk.
+- Also waiting shows three at most; "2 more" opens the rest.
+- Internet copy tile (not set up): the four-step guided start; on the iPhone step 4 says Can't check here.
+- More › Copies: the Photo export row with its age pill opens Photos. Photos is no longer under More.
+- Session: if a question is due, the step N quick questions: Yes, No, Not sure, Save.
+- Bring one file back: From the internet copy.
+- Settings: Practice round is the last row; no practice offer, no Practice on reminders.
+
+Mac:
+- Side list has six pages (⌘1–⌘6); Copies › Photo export (key 6) opens Photos, esc goes back.
+- Internet start: step 4 reads Backblaze's own record (unproven until Backblaze is installed).
+- Restore from the internet copy: choose both files, the Mac compares them.
+- Menu bar menu shows the If the Mac died now line.

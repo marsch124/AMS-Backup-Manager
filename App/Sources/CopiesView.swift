@@ -66,6 +66,9 @@ struct CopiesView: View {
             if copies.isEmpty {
                 Text("No copies yet. Add the first one below.").font(.subheadline).foregroundStyle(.subtle).padding(16)
             }
+            // B12: the quarterly photo export is a row here, with the same age pill; it opens the Photos page.
+            Divider().padding(.leading, 66)
+            PhotosCopyRow(key: copies.count + 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .panel()

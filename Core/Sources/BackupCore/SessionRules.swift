@@ -221,8 +221,9 @@ extension Rules {
     /// All fresh AND proven (the headline is green: restore test passed, swap disks apart, no date only on your word) = Safe (green).
     /// Any copy late, or none fresh = Needs you (red). Otherwise Nearly safe (amber).
     /// Copies the app cannot check count as not fresh, so "Safe" is never said without proof.
-    public static func verdict(fresh: Int, total: Int, anyLate: Bool, proven: Bool) -> Verdict {
-        if total > 0 && fresh == total && proven && !anyLate { return Verdict(word: "Safe", health: .good) }
+    /// 0.7: `withinLimit` false (the newest copy is older than his limit) never says Safe.
+    public static func verdict(fresh: Int, total: Int, anyLate: Bool, proven: Bool, withinLimit: Bool = true) -> Verdict {
+        if total > 0 && fresh == total && proven && !anyLate && withinLimit { return Verdict(word: "Safe", health: .good) }
         if anyLate || fresh == 0 { return Verdict(word: "Needs you", health: .late) }
         return Verdict(word: "Nearly safe", health: .soon)
     }

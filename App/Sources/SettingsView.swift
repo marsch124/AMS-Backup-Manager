@@ -18,6 +18,7 @@ func guideColor(_ name: String) -> Color {
     case "care": return Paint.care
     case "settings": return Paint.settings
     case "practice": return Paint.practice
+    case "away": return Paint.away
     case "good": return Paint.of(Health.good)
     case "soon": return Paint.of(Health.soon)
     case "late": return Paint.of(Health.late)
@@ -82,6 +83,7 @@ enum GuidePage: String, Identifiable, Hashable {
 struct SettingsView: View {
     @EnvironmentObject var store: Store
     @State private var editing = false
+    @State private var awaySheet = false
     @State private var open: GuidePage? = SettingsView.startPage
 
     /// "-guide how|new|signs" opens a guide page directly (pictures only).
@@ -167,9 +169,6 @@ struct SettingsView: View {
     private var main: some View {
         PageScroll {
             VStack(spacing: 14) {
-                if !store.practice {
-                    PracticeRow().panel()
-                }
                 VStack(spacing: 0) {
                     guideRow(.how, "book.fill", Paint.overview, "A picture guide, read in a minute")
                         .accessibilityIdentifier("settings-how-it-works")
@@ -207,6 +206,24 @@ struct SettingsView: View {
                     Text("Three reminders: on the day, 2 days later and 5 days later, then quiet.")
                         .font(.footnote).foregroundStyle(.subtle)
                         .fixedSize(horizontal: false, vertical: true)
+                    // 0.7 (B3): the most work he can lose; Today compares the newest copy with it.
+                    Button { editing = true } label: {
+                        FactRow(symbol: "laptopcomputer.trianglebadge.exclamationmark", color: Paint.session, name: "Most work you can lose",
+                                value: settings.lossLimitDays == 1 ? "1 day" : "\(settings.lossLimitDays) days")
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("settings-loss-limit")
+                    // 0.7 (B2): away until a date.
+                    Button { awaySheet = true } label: {
+                        HStack(spacing: 10) {
+                            IconTile("airplane", color: Paint.away, size: 30)
+                            Text("I'm away").font(.subheadline)
+                            Spacer(minLength: 4)
+                            Text(Rules.isAway(store.library, now: store.now) ? "Until \(store.library.away?.until.formatted(.dateTime.day().month(.abbreviated)) ?? "")" : "Off")
+                                .foregroundStyle(.subtle)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.faint)
+                        }
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("settings-away")
                     // 0.6 session switches.
                     switchRow("sunset.fill", "The evening before: find your disks", id: "settings-day-before", \.dayBeforeNudge)
                     switchRow("bag.fill", "Next workday: take the swap disk to work", id: "settings-take-disk", \.takeDiskReminder)
@@ -239,6 +256,11 @@ struct SettingsView: View {
                     .frame(maxWidth: 340)
                     .accessibilityIdentifier("settings-edit")
 
+                // 0.7 (B11): the practice round lives only here, tucked away at the bottom.
+                if !store.practice {
+                    PracticeRow().panel()
+                }
+
                 Text(versionText)
                     .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.92))
                     .frame(maxWidth: .infinity)
@@ -249,6 +271,7 @@ struct SettingsView: View {
             .frame(maxWidth: 600).frame(maxWidth: .infinity)
         }
         .sheet(isPresented: $editing) { SettingsEditView() }
+        .sheet(isPresented: $awaySheet) { AwaySheet() }
         #if DEBUG
         .onAppear { DebugSheet.open("settingsedit") { editing = true } }
         #endif
@@ -291,6 +314,10 @@ struct SettingsEditView: View {
                         ForEach(0..<24, id: \.self) { Text(hourText($0)).tag($0) }
                     } label: { Label("Hour", systemImage: "clock.fill") }
                     .accessibilityIdentifier("edit-session-hour")
+                    Picker(selection: $draft.lossLimitDays) {
+                        ForEach(1...31, id: \.self) { Text($0 == 1 ? "1 day" : "\($0) days").tag($0) }
+                    } label: { Label("Most work you can lose", systemImage: "laptopcomputer.trianglebadge.exclamationmark") }
+                    .accessibilityIdentifier("edit-loss-limit")
                 }
                 Section {
                     TextField("Your name", text: $draft.ownerName).accessibilityIdentifier("edit-owner-name")
@@ -487,20 +514,10 @@ struct SignSwatch: View {
 
     @ViewBuilder private var drawing: some View {
         switch kind {
-        case .segmentFresh: segment(.good)
-        case .segmentSoon: segment(.soon)
-        case .segmentLate: segment(.late)
-        case .segmentUnknown: segment(.unknown)
-        case .badgeFresh: badge(.good)
-        case .badgeSoon: badge(.soon)
-        case .badgeLate: badge(.late)
-        case .badgeUnknown: badge(.unknown)
-        case .brightTile:
-            HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.clear).frame(width: 16, height: 30).glass(radius: 5)
-                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.clear).frame(width: 16, height: 30).glass(radius: 5, lit: true)
-                    .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Paint.of(.late), lineWidth: 2))
-            }
+        case .healthGood: badge(.good)
+        case .healthSoon: badge(.soon)
+        case .healthLate: badge(.late)
+        case .healthUnknown: badge(.unknown)
         case .notch:
             AgeDial(days: 20, limit: 35, health: .good, big: "", unit: "", size: 46)
         case .seal: mark("checkmark.seal.fill")
@@ -519,10 +536,6 @@ struct SignSwatch: View {
                 .frame(width: 38, height: 22)
                 .background(Paint.practice, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
-        case .practiceTick:
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 38, height: 22)
-                .background(Paint.practice, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         case .monthDone: mark("checkmark.circle.fill")
         case .monthSkipped: mark("forward.end.circle.fill")
         case .monthOpen: Circle().strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(width: 24, height: 24)
@@ -531,24 +544,15 @@ struct SignSwatch: View {
         case .howToNumber:
             Text("1").font(.footnote.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(Readable.fill(Paint.session), in: Circle())
         case .ifStuck: mark("wrench.adjustable.fill")
-        case .menuBarMark: badge(.good)
         case .barDone: bar(.done)
         case .barNow: bar(.now)
         case .barTodo: bar(.todo)
-        case .barLater: bar(.later)
+        case .away: mark("airplane")
         }
     }
 
     private func mark(_ symbol: String) -> some View {
         Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
-    }
-
-    /// Today's card in its verdict colour, drawn like the Today page draws it (0.6.1).
-    private func segment(_ health: Health) -> some View {
-        Image(systemName: health == .unknown ? "shield.lefthalf.filled" : (health == .good ? "checkmark.shield.fill" : "exclamationmark.shield.fill"))
-            .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: 34, height: 24)
-            .background(health == .unknown ? Color.white.opacity(0.14) : Readable.fill(Paint.of(health)).opacity(0.9), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     /// One piece of the session's step bar, drawn like StepBarCard draws it.
@@ -559,7 +563,6 @@ struct SignSwatch: View {
             case .done: shape.fill(.white)
             case .now: shape.fill(.white.opacity(0.5)).overlay(shape.strokeBorder(.white, lineWidth: 1.5))
             case .todo: shape.fill(.white.opacity(0.22))
-            case .later: shape.fill(.white.opacity(0.22)).overlay(Image(systemName: "clock.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white))
             }
         }
         .frame(width: 30, height: 10)

@@ -48,6 +48,13 @@ public enum StepHelpRules {
             ], ifStuck: "It says the backup is old: click Backup Now in the Backblaze window.")
         }
         switch step.id {
+        case "questions":
+            return StepHelp(lines: [
+                "Tap the button: the questions open together on one page.",
+                "Answer each with Yes, No or Not sure; the app cannot check these itself.",
+                "Not sure is fine: that question comes again next month.",
+                "Save. Short of time? Later skips them for this session.",
+            ], ifStuck: "Don't know where to look: each question names the place in a small line.")
         case "restore":
             return StepHelp(lines: [
                 "Plug in today's disk if it is not plugged in.",
@@ -56,6 +63,7 @@ public enum StepHelpRules {
                 "Go back a few days with the arrows on the right and pick one file.",
                 "Click Restore: the file comes back next to the original.",
                 "Open both and check they look the same, then remove the copy that came back.",
+                "Or bring the file from the internet copy: choose it in the test, download one file from Backblaze's website and compare it on the Mac.",
             ], ifStuck: "The file will not open: try another file and tell the app it did not work.")
         case "photos":
             return StepHelp(lines: [

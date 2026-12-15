@@ -132,7 +132,11 @@ struct BackupWidgetContent: View {
                     WidgetInstrument(snapshot: s, date: entry.date, size: 118)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(words.title).font(.title3.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
-                        Text(words.sentence).font(.footnote.weight(.medium)).opacity(0.92).lineLimit(2)
+                        if let loss = s.lossText(on: entry.date) {
+                            Text(loss).font(.footnote.weight(.medium)).opacity(0.92).lineLimit(3).minimumScaleFactor(0.85)   // 0.7: If the Mac died now
+                        } else {
+                            Text(words.sentence).font(.footnote.weight(.medium)).opacity(0.92).lineLimit(2)
+                        }
                         Spacer(minLength: 0)
                         if let next = s.nextSession, next > entry.date {
                             Label("Next session \(next.formatted(.dateTime.day().month(.abbreviated)))", systemImage: "calendar")

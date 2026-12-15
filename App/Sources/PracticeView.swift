@@ -100,19 +100,6 @@ struct PracticeBar: View {
     }
 }
 
-/// The row that starts a round, on Settings and Today.
-struct PracticeStart: View {
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var nav: Nav
-    var onGlass = false
-    var body: some View {
-        QuietButton("Practice round", symbol: "graduationcap.fill", color: Paint.practice, onGlass: onGlass, key: .plain("p")) {
-            withAnimation(.snappy) { store.startPractice(); nav.go(.overview) }
-        }
-        .accessibilityIdentifier("practice-start")
-    }
-}
-
 /// Settings: the practice round as a row like the guide rows.
 struct PracticeRow: View {
     @EnvironmentObject var store: Store
@@ -138,53 +125,6 @@ struct PracticeRow: View {
     }
 }
 
-/// First start on a device: offers the practice round once, for a newcomer (0.5).
-struct PracticeOffer: View {
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var nav: Nav
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        VStack(spacing: 14) {
-            IconTile("graduationcap.fill", color: Paint.practice, size: 56)
-            Text("New here?").font(.title2.weight(.bold))
-            VStack(alignment: .leading, spacing: 6) {
-                Label("A three-minute practice round shows you the whole app.", systemImage: "play.circle.fill")
-                Label("It uses invented copies; nothing you do is saved.", systemImage: "lock.circle.fill")
-                Label("Later: Settings, first row \"Practice round\".", systemImage: "gearshape.circle.fill")
-            }
-            .font(.subheadline)
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(.primary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            MainButton("Start practice", symbol: "graduationcap.fill", color: Paint.practice, key: .cmdReturn) {
-                store.practiceOfferSeen()
-                dismiss()
-                withAnimation(.snappy) { store.startPractice(); nav.go(.overview) }
-            }
-            .accessibilityIdentifier("offer-start")
-            Button { store.practiceOfferSeen(); dismiss() } label: { KeyedWord("Not now", "esc") }
-                .buttonStyle(.plain).foregroundStyle(.subtle)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("offer-not-now")
-        }
-        .padding(22)
-        .frame(maxWidth: 420)
-        .frame(maxWidth: .infinity)
-        .presentationDetents([.medium])
-        .presentationBackground(Self.solidBackground)
-        .screenMark("practice-offer")
-        // Seen once it shows, even if the app is quit with the card open.
-        .onAppear { if !ProcessInfo.processInfo.arguments.contains("-sample") { UserDefaults.standard.set(true, forKey: Store.offeredKey) } }
-    }
-    static var solidBackground: Color {
-        #if os(iOS)
-        Color(uiColor: .systemBackground)
-        #else
-        Color(nsColor: .windowBackgroundColor)
-        #endif
-    }
-}
-
 /// After End practice: one calm line about the real next session (0.5.1).
 struct PracticeReady: View {
     @EnvironmentObject var store: Store
@@ -205,7 +145,7 @@ struct PracticeReady: View {
             VStack(alignment: .leading, spacing: 6) {
                 Label("Your own copies are back, exactly as they were.", systemImage: "arrow.uturn.backward.circle.fill")
                 Label(line, systemImage: "calendar.circle.fill").accessibilityIdentifier("ready-line")
-                Label("Forgot how? The reminder has a Practice button.", systemImage: "bell.circle.fill")
+                Label("Forgot how? Practise again from the last row of Settings.", systemImage: "gearshape.fill")
             }
             .font(.subheadline).symbolRenderingMode(.hierarchical)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -226,7 +166,14 @@ struct PracticeReady: View {
         }
         .padding(22).frame(maxWidth: 420).frame(maxWidth: .infinity)
         .presentationDetents([.medium])
-        .presentationBackground(PracticeOffer.solidBackground)
+        .presentationBackground(Self.solidBackground)
         .screenMark("practice-ready")
+    }
+    static var solidBackground: Color {
+        #if os(iOS)
+        Color(uiColor: .systemBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
     }
 }

@@ -52,11 +52,12 @@ struct WordCheckRow: View {
         guard let check else { return "Your word · not said yet" }
         let sameYear = Rules.calendar.component(.year, from: check.confirmedAt) == Rules.calendar.component(.year, from: store.now)
         let date = check.confirmedAt.formatted(sameYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
+        if !check.sure { return "Not sure · said \(date) · asked again next session" }
         return due ? "Say it again · said \(date)" : "Your word · said \(date)"
     }
 
     private func answer(_ word: String, value: Bool, check: WordCheck?) -> some View {
-        let chosen = check?.answer == value
+        let chosen = check?.sure == true && check?.answer == value
         return Button {
             let now = store.now
             store.update { RescueRules.say(key, value, now: now, in: &$0) }

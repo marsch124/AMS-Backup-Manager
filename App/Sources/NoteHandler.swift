@@ -1,23 +1,23 @@
 import SwiftUI
 import UserNotifications
 
-/// Answers taps on the monthly reminder: the notice itself opens Session, its "Practice" button starts a practice round (0.5).
+/// Answers taps on the monthly reminder: the notice and its one button, Open the session, open Session (0.7: the Practice button is gone).
 /// Set as the notice centre's delegate at launch, so a tap that starts the app is not lost; the answer waits until the screens are ready.
 final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NoteHandler()
     static let category = "session"
-    static let practiceAction = "practice"
+    static let openAction = "open-session"
 
-    enum Ask { case session, practice }
+    enum Ask { case session }
     @MainActor private var pending: Ask?
     @MainActor private weak var store: Store?
     @MainActor private weak var nav: Nav?
 
     /// The reminder's button. Opens the app; works with the app closed.
     static var categories: Set<UNNotificationCategory> {
-        let practice = UNNotificationAction(identifier: practiceAction, title: "Practice", options: [.foreground],
-                                            icon: UNNotificationActionIcon(systemImageName: "graduationcap.fill"))
-        let session = UNNotificationCategory(identifier: category, actions: [practice], intentIdentifiers: [])
+        let open = UNNotificationAction(identifier: openAction, title: "Open the session", options: [.foreground],
+                                        icon: UNNotificationActionIcon(systemImageName: "checklist"))
+        let session = UNNotificationCategory(identifier: category, actions: [open], intentIdentifiers: [])
         #if os(macOS)
         return MacNotices.categories.union([session])   // 0.6: plugged-in and silent-stop notices
         #else
@@ -41,10 +41,9 @@ final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
     @MainActor private func run() {
         guard let ask = pending, let store, let nav else { return }
         pending = nil
+        _ = store
         switch ask {
         case .session: nav.go(.session)
-        case .practice:
-            withAnimation(.snappy) { store.startPractice(); nav.go(.overview) }
         }
     }
 
@@ -58,8 +57,7 @@ final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
         #endif
         guard response.notification.request.content.categoryIdentifier == Self.category else { return }
         let ask: Ask? = switch response.actionIdentifier {
-        case Self.practiceAction: .practice
-        case UNNotificationDefaultActionIdentifier: .session
+        case Self.openAction, UNNotificationDefaultActionIdentifier: .session
         default: nil
         }
         if let ask { await MainActor.run { receive(ask) } }

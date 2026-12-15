@@ -24,6 +24,10 @@ struct OverviewView: View {
     @EnvironmentObject var nav: Nav
     @Environment(\.colorScheme) private var scheme
     @State private var showing: BackupCopy?
+    @State private var internetStart = false
+    @State private var awaySheet = false
+    /// "2 more" opens the rest of Also waiting (0.7).
+    @State private var allWaiting = false
 
     private func blind(_ copy: BackupCopy) -> Bool {
         copy.tool == .timeMachine && copy.evidence == .app && store.library.macReport?.canReadTimeMachine == false
@@ -59,9 +63,14 @@ struct OverviewView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-scrollend") ? .bottom : .top)
         .sheet(item: $showing) { CopyDetailView(copyID: $0.id) }
+        .sheet(isPresented: $internetStart) { InternetStartSheet() }
+        .sheet(isPresented: $awaySheet) { AwaySheet() }
         #if DEBUG
         .onAppear {
+            DebugSheet.open("internet") { internetStart = true }
+            if ProcessInfo.processInfo.arguments.contains("-allWaiting") { allWaiting = true }
             // The late copy if there is one: it shows the most signs.
             let pick = { store.library.copies.first { health($0) == .late } ?? store.library.copies.first }
             DebugSheet.open("copy") { showing = pick() }
@@ -87,11 +96,12 @@ struct OverviewView: View {
                 .padding(.bottom, 10)
         }
         // 0.6.1: words instead of a ring — one verdict, how many copies are fresh, and the one thing to do.
-        let verdict = Rules.verdict(fresh: story.fresh, total: story.total, anyLate: lib.copies.contains { health($0) == .late },
-                                   proven: Rules.headline(lib, now: store.now).health == .good)
+        // 0.7: one rule for Today, the widget and the menu bar; the newest copy older than his limit is never Safe.
+        let verdict = Rules.todayVerdict(lib, now: store.now)
+        let loss = Rules.lossLine(lib, now: store.now)
         let ready = story.total > 0 && lib.copies.contains { $0.setUp && $0.lastBackup != nil }
         Button {
-            if let id = story.focus, let c = lib.copies.first(where: { $0.id == id }) { showing = c }
+            if let id = story.focus, let c = lib.copies.first(where: { $0.id == id }) { open(c) }
         } label: {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: ready ? (verdict.health == .good ? "checkmark.shield.fill" : "exclamationmark.shield.fill") : "shield.lefthalf.filled")
@@ -105,6 +115,15 @@ struct OverviewView: View {
                     if ready {
                         Text("\(story.fresh) of \(story.total) copies fresh").font(.headline).opacity(0.9)
                             .contentTransition(.numericText())
+                        // B3: If the Mac died now — one figure, shown nowhere else beside it.
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("If the Mac died now").font(.caption.weight(.bold)).textCase(.uppercase).opacity(0.85)
+                            Text(loss.text).font(.subheadline.weight(.semibold))
+                                .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                        }
+                        .padding(.top, 4)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("overview-loss-line")
                     }
                     Text(story.sentence).font(.callout.weight(.medium)).opacity(0.9)
                         .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
@@ -124,10 +143,38 @@ struct OverviewView: View {
         .accessibilityIdentifier("overview-headline")
         .padding(.top, 6)
 
+        if let away = Rules.awaySentence(lib, now: store.now) {
+            Button { awaySheet = true } label: {
+                HStack(alignment: .top, spacing: 10) {
+                    IconTile("airplane", color: Paint.away, size: 32)
+                    Text(away).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.white).opacity(0.85).padding(.top, 6)
+                }
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).glass(radius: 18)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 10)
+            .accessibilityIdentifier("overview-away")
+        }
         let skipped = done || running ? nil : Rules.skip(lib, month: month)
+        let awayPlan = Rules.isAway(lib, now: store.now) ? lib.away : nil
         let afterSkip = Rules.monthKey(next) == month ? Rules.nextSession(after: next, day: lib.settings.sessionDay, hour: lib.settings.sessionHour) : next
         Group {
-            if let skipped {
+            if let awayPlan, !running, !done {
+                // B2: while away the session waits for the evening he is back.
+                let back = Rules.returnEvening(awayPlan, hour: lib.settings.sessionHour)
+                Button { nav.go(.session) } label: {
+                    Label("First session: \(back.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(back.formatted(date: .omitted, time: .shortened))", systemImage: "airplane.arrival")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.vertical, 11).padding(.horizontal, 12).frame(maxWidth: .infinity).glass(radius: 24)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("overview-session-away")
+            } else if let skipped {
                 // 17: a skipped month is not nagged about.
                 Button { nav.go(.session) } label: {
                     Label("Skipped: \(skipped.reason) · next \(afterSkip.formatted(.dateTime.day().month(.wide)))", systemImage: "forward.end.fill")
@@ -153,11 +200,16 @@ struct OverviewView: View {
 
     // MARK: The copies
 
+    /// B1: the internet copy that is not set up opens its guided start; every other copy its dial.
+    private func open(_ copy: BackupCopy) {
+        if copy.kind == .internet && !copy.setUp { internetStart = true } else { showing = copy }
+    }
+
     private func tiles(columns: Int, big: Bool) -> some View {
         let copies = store.library.copies
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7, alignment: .top), count: max(columns, 1)), spacing: 7) {
             ForEach(Array(copies.enumerated()), id: \.element.id) { i, copy in
-                Button { showing = copy } label: {
+                Button { open(copy) } label: {
                     tile(copy, big: big)
                         .overlay(alignment: .bottomTrailing) { if i < 9 { KeyHint("\(i + 1)").padding(7) } }
                 }
@@ -197,7 +249,11 @@ struct OverviewView: View {
     // MARK: Also waiting
 
     @ViewBuilder private var waiting: some View {
-        let items = TodayStory.alsoWaiting(store.library, now: store.now)
+        let all = TodayStory.alsoWaiting(store.library, now: store.now)
+        // B9: the three most urgent; "2 more" opens the rest.
+        let split = Rules.waitingSplit(all.map(\.id))
+        let order = split.top + (allWaiting ? split.more : [])
+        let items = order.compactMap { id in all.first { $0.id == id } }
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Also waiting for you").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
@@ -218,6 +274,15 @@ struct OverviewView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("waiting-\(item.id)")
                 }
+                if !split.more.isEmpty {
+                    Button { withAnimation(.snappy) { allWaiting.toggle() } } label: {
+                        Label(allWaiting ? "Show the three most urgent" : "\(split.more.count) more", systemImage: allWaiting ? "chevron.up" : "chevron.down")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                            .padding(.vertical, 4).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("waiting-more")
+                }
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading).glass(radius: 20)
             .accessibilityIdentifier("overview-care")
@@ -226,7 +291,7 @@ struct OverviewView: View {
 
     private var footer: some View {
         VStack(spacing: 10) {
-            if !store.practice { PracticeStart(onGlass: true).frame(maxWidth: 320) }
+            if !store.practice { TripButtons().frame(maxWidth: 420) }
             checkedLine
         }
     }
@@ -314,6 +379,7 @@ struct CopyDetailView: View {
     @Environment(\.dismiss) private var dismiss
     var copyID: UUID
     @State private var editing: BackupCopy?
+    @State private var internetStart = false
 
     var body: some View {
         NavigationStack {
@@ -346,6 +412,10 @@ struct CopyDetailView: View {
                                 FactRow(symbol: "chart.pie.fill", color: Paint.of(copy), name: "Free space", value: CopiesView.size(copy.freeBytes))
                             }
                         }
+                        if copy.kind == .internet && !copy.setUp {
+                            MainButton("Start it, step by step", symbol: "list.number", color: Paint.of(copy), key: .cmdReturn) { internetStart = true }
+                                .accessibilityIdentifier("copy-detail-internet-start")
+                        }
                         MainButton("Change this copy", symbol: "pencil", color: Paint.of(copy), key: .cmd("e")) { editing = copy }
                             .accessibilityIdentifier("copy-detail-edit")
                     }
@@ -364,6 +434,7 @@ struct CopyDetailView: View {
                 ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { KeyedWord("Done", "esc") }.keyboardShortcut(.cancelAction).sheetDoneTint().fontWeight(.semibold).accessibilityIdentifier("copy-detail-done") }
             }
             .sheet(item: $editing) { CopyEditView(copy: $0, isNew: false) }
+            .sheet(isPresented: $internetStart) { InternetStartSheet() }
         }
         .onAppear {
             store.practiced("copy")

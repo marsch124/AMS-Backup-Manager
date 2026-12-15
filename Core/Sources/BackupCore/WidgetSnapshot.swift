@@ -41,10 +41,20 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var sentence: String
     public var nextSession: Date?
     public var copies: [Copy]
+    /// 0.7: the newest copy's date and his limit, for "If the Mac died now" (worked out for the day the widget draws).
+    public var newest: Date?
+    public var limitDays: Int?
 
-    public init(writtenAt: Date, fresh: Int, total: Int, title: String, sentence: String, nextSession: Date?, copies: [Copy]) {
+    public init(writtenAt: Date, fresh: Int, total: Int, title: String, sentence: String, nextSession: Date?, copies: [Copy],
+                newest: Date? = nil, limitDays: Int? = nil) {
         self.writtenAt = writtenAt; self.fresh = fresh; self.total = total; self.title = title; self.sentence = sentence
-        self.nextSession = nextSession; self.copies = copies
+        self.nextSession = nextSession; self.copies = copies; self.newest = newest; self.limitDays = limitDays
+    }
+
+    /// "Your newest copy is 9 days old; your limit is 7 days." for `date`. Nil from an older app that did not send it.
+    public func lossText(on date: Date) -> String? {
+        guard let limitDays else { return nil }
+        return Rules.lossWords(newest: newest, limit: limitDays, now: date).text
     }
 
     /// Same rules and words as the Today page: Rules.headline / Rules.status, a copy not set up or without a date is not fresh.
@@ -65,8 +75,10 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
             title = "Welcome"; sentence = "Add your first copy to begin."
         } else if !lib.copies.contains(where: { $0.setUp && $0.lastBackup != nil }) {
             title = "Let's set things up"; sentence = "Tap a copy in the app and tell it about it."
-        } else if head.health == .good && fresh == total {
+        } else if head.health == .good && fresh == total && !Rules.lossLine(lib, now: now).over {
             title = "All fresh and proven"; sentence = "Nothing to do today."
+        } else if head.health == .good && fresh == total {
+            title = "Older than your limit"; sentence = Rules.lossLine(lib, now: now).text
         } else {
             let missing = total - fresh
             title = missing == 0 ? "All copies are fresh" : (missing == 1 ? "Nearly there" : "\(missing) copies need you")
@@ -76,7 +88,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
                 sentence = head.subtitle + "."
             }
         }
-        return WidgetSnapshot(writtenAt: now, fresh: fresh, total: total, title: title, sentence: sentence, nextSession: next, copies: copies)
+        return WidgetSnapshot(writtenAt: now, fresh: fresh, total: total, title: title, sentence: sentence, nextSession: next, copies: copies,
+                              newest: Rules.newestCopy(lib)?.lastBackup, limitDays: lib.settings.lossLimitDays)
     }
 
     /// How many copies are fresh on `date`.

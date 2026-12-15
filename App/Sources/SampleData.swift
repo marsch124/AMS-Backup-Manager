@@ -58,6 +58,21 @@ enum SampleData {
         return lib
     }()
 
+    /// 0.7 pictures ("-gap"): a long gap — the box and the internet copy not set up yet, the disks 64 days old.
+    static var gapLibrary: Library {
+        var lib = library
+        for i in lib.copies.indices {
+            switch lib.copies[i].kind {
+            case .mirrorBox, .internet: lib.copies[i].setUp = false; lib.copies[i].lastBackup = nil; lib.copies[i].evidence = .none
+            case .swapDisk where lib.copies[i].place == .home, .clone: lib.copies[i].lastBackup = ago(days: 64); lib.copies[i].lastSeen = ago(days: 64)
+            default: break
+            }
+        }
+        lib.macReport?.backblazeLast = nil
+        lib.sessions.removeAll { $0.month == "2027-02" || $0.month == "2027-03" }
+        return lib
+    }
+
     /// Practice round: the sample copies, with this month's session still to do.
     static var practiceLibrary: Library {
         var lib = library

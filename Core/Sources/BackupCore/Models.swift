@@ -161,6 +161,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var takeDiskReminder: Bool = true
     /// 0.6 (Mac): a notice when a backup disk is plugged in, and the silent-stop alarm.
     public var macNotices: Bool = true
+    /// 0.7: the most work he can lose, in days (his answer: one week). "If the Mac died now" compares the newest copy with it.
+    public var lossLimitDays: Int = 7
     public var updatedAt: Date = .distantPast
     public init(ownerName: String = "Martin", partnerName: String = "Anna", partnerAddress: String = "",
                 sessionDay: Int = 27, sessionHour: Int = 17, remindersOn: Bool = true) {
@@ -168,7 +170,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.sessionDay = sessionDay; self.sessionHour = sessionHour; self.remindersOn = remindersOn
     }
 
-    private enum Keys: String, CodingKey { case ownerName, partnerName, partnerAddress, sessionDay, sessionHour, remindersOn, readAloud, dayBeforeNudge, takeDiskReminder, macNotices, updatedAt }
+    private enum Keys: String, CodingKey { case ownerName, partnerName, partnerAddress, sessionDay, sessionHour, remindersOn, readAloud, dayBeforeNudge, takeDiskReminder, macNotices, lossLimitDays, updatedAt }
 
     /// Tolerant: a missing value reads as its default.
     public init(from decoder: Decoder) throws {
@@ -183,6 +185,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         dayBeforeNudge = try c.decodeIfPresent(Bool.self, forKey: .dayBeforeNudge) ?? true
         takeDiskReminder = try c.decodeIfPresent(Bool.self, forKey: .takeDiskReminder) ?? true
         macNotices = try c.decodeIfPresent(Bool.self, forKey: .macNotices) ?? true
+        lossLimitDays = max(1, (try? c.decodeIfPresent(Int.self, forKey: .lossLimitDays)) ?? 7)
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
     }
 }
@@ -230,7 +233,13 @@ public struct WordCheck: Codable, Identifiable, Equatable, Sendable {
     public var confirmedAt: Date
     /// true: fine (yes, done, on). false: not fine.
     public var answer: Bool
-    public init(id: String, confirmedAt: Date, answer: Bool) { self.id = id; self.confirmedAt = confirmedAt; self.answer = answer }
+    /// 0.7: "Not sure". Then `answer` means nothing; the question comes again at the next session.
+    public var unsure: Bool?
+    public init(id: String, confirmedAt: Date, answer: Bool, unsure: Bool? = nil) {
+        self.id = id; self.confirmedAt = confirmedAt; self.answer = answer; self.unsure = unsure
+    }
+    /// A real Yes or No (not "Not sure").
+    public var sure: Bool { unsure != true }
 }
 
 /// A month's session left out on purpose, with the reason (0.6).
@@ -280,6 +289,58 @@ public struct CalendarMark: Codable, Equatable, Sendable {
 
 public enum CalendarState: Equatable, Sendable { case notAdded, upToDate, changed }
 
+/// "I'm away until <date>" (0.7). Shared by every device; the newest change wins.
+public struct AwayPlan: Codable, Equatable, Sendable {
+    public var on: Bool
+    /// The day he is back (any time of that day).
+    public var until: Date
+    public var updatedAt: Date
+    public init(on: Bool, until: Date, updatedAt: Date) { self.on = on; self.until = until; self.updatedAt = updatedAt }
+}
+
+/// The guided start of the internet copy (0.7): what he said he did. Your word only; the finished first backup is read by the Mac.
+public struct InternetSetup: Codable, Equatable, Sendable {
+    public var signedUpAt: Date?
+    public var installedAt: Date?
+    public var updatedAt: Date
+    public init(signedUpAt: Date? = nil, installedAt: Date? = nil, updatedAt: Date) {
+        self.signedUpAt = signedUpAt; self.installedAt = installedAt; self.updatedAt = updatedAt
+    }
+}
+
+/// Any JSON value, kept as it was read (0.7): parts of the file this build does not know are written back unchanged.
+public enum JSONValue: Codable, Equatable, Sendable {
+    case string(String), number(Double), bool(Bool), null, array([JSONValue]), object([String: JSONValue])
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .string(let s): try c.encode(s)
+        case .number(let n): try c.encode(n)
+        case .bool(let b): try c.encode(b)
+        case .null: try c.encodeNil()
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
+    }
+}
+
+struct AnyKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init(_ s: String) { stringValue = s }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
 public struct Library: Codable, Equatable, Sendable {
     public var formatVersion: Int
     public var copies: [BackupCopy]
@@ -305,8 +366,14 @@ public struct Library: Codable, Equatable, Sendable {
     public var letterMadeAt: Date?
     /// 0.6.4: the monthly calendar event, shared by all devices so it is added once.
     public var calendar: CalendarMark?
+    // 0.7
+    public var away: AwayPlan?
+    public var internetSetup: InternetSetup?
+    /// Top-level parts written by a newer build: kept and written back unchanged, never dropped.
+    public var extras: [String: JSONValue] = [:]
 
-    public static let currentFormat = 1
+    /// 2 since 0.7: an older build (format 1) sees a newer file and saves nothing, so it cannot drop the 0.7 parts.
+    public static let currentFormat = 2
 
     public init(copies: [BackupCopy] = [], photoExports: [PhotoExport] = [], restoreTests: [RestoreTest] = [],
                 sessions: [SessionRecord] = [], rescue: Rescue = Rescue(), settings: AppSettings = AppSettings(),
@@ -322,7 +389,7 @@ public struct Library: Codable, Equatable, Sendable {
     }
 
     private enum Keys: String, CodingKey { case formatVersion, copies, photoExports, restoreTests, sessions, rescue, settings, macReport, removed, boxHealth, box,
-        wordChecks, skips, keyPlaces, retired, photoSizes, letterMadeAt, calendar }
+        wordChecks, skips, keyPlaces, retired, photoSizes, letterMadeAt, calendar, away, internetSetup }
 
     /// Tolerant: a missing part reads as empty, so an older file still opens.
     public init(from decoder: Decoder) throws {
@@ -346,6 +413,38 @@ public struct Library: Codable, Equatable, Sendable {
         photoSizes = (try? c.decodeIfPresent([SizeSample].self, forKey: .photoSizes)) ?? []
         letterMadeAt = try? c.decodeIfPresent(Date.self, forKey: .letterMadeAt)
         calendar = (try? c.decodeIfPresent(CalendarMark.self, forKey: .calendar)) ?? nil
+        away = (try? c.decodeIfPresent(AwayPlan.self, forKey: .away)) ?? nil
+        internetSetup = (try? c.decodeIfPresent(InternetSetup.self, forKey: .internetSetup)) ?? nil
+        let all = try decoder.container(keyedBy: AnyKey.self)
+        for key in all.allKeys where Keys(rawValue: key.stringValue) == nil {
+            if let v = try? all.decode(JSONValue.self, forKey: key) { extras[key.stringValue] = v }
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(formatVersion, forKey: .formatVersion)
+        try c.encode(copies, forKey: .copies)
+        try c.encode(photoExports, forKey: .photoExports)
+        try c.encode(restoreTests, forKey: .restoreTests)
+        try c.encode(sessions, forKey: .sessions)
+        try c.encode(rescue, forKey: .rescue)
+        try c.encode(settings, forKey: .settings)
+        try c.encodeIfPresent(macReport, forKey: .macReport)
+        try c.encode(removed, forKey: .removed)
+        try c.encodeIfPresent(boxHealth, forKey: .boxHealth)
+        try c.encodeIfPresent(box, forKey: .box)
+        try c.encode(wordChecks, forKey: .wordChecks)
+        try c.encode(skips, forKey: .skips)
+        try c.encode(keyPlaces, forKey: .keyPlaces)
+        try c.encode(retired, forKey: .retired)
+        try c.encode(photoSizes, forKey: .photoSizes)
+        try c.encodeIfPresent(letterMadeAt, forKey: .letterMadeAt)
+        try c.encodeIfPresent(calendar, forKey: .calendar)
+        try c.encodeIfPresent(away, forKey: .away)
+        try c.encodeIfPresent(internetSetup, forKey: .internetSetup)
+        var more = encoder.container(keyedBy: AnyKey.self)
+        for (k, v) in extras where Keys(rawValue: k) == nil { try more.encode(v, forKey: AnyKey(k)) }
     }
 
     /// The plan agreed on 14 Dec 2026: five copies, none proven yet.

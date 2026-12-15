@@ -15,14 +15,13 @@ struct GuidePart: Identifiable {
 /// A sign is drawn with the app's own parts; `kind` says which drawing.
 struct GuideSign: Identifiable {
     enum Kind: String {
-        case segmentFresh, segmentSoon, segmentLate, segmentUnknown
-        case badgeFresh, badgeSoon, badgeLate, badgeUnknown, brightTile
+        case healthGood, healthSoon, healthLate, healthUnknown
         case notch, seal, hand
         case home, work, internet
-        case mainButton
-        case keyHint, practiceBar, practiceTick
-        case monthDone, monthSkipped, monthOpen, monthMissed, readAloud, howToNumber, ifStuck, menuBarMark
-        case barDone, barNow, barTodo, barLater
+        case mainButton, keyHint, practiceBar
+        case monthDone, monthSkipped, monthOpen, monthMissed, readAloud, howToNumber, ifStuck
+        case barDone, barNow, barTodo
+        case away
     }
     let kind: Kind
     let name: String
@@ -52,13 +51,24 @@ struct WhatsNewEntry: Identifiable {
 enum Guide {
     static let parts: [GuidePart] = [
         GuidePart(id: "overview", title: "Today", symbol: "gauge.with.needle.fill", colorName: "overview", picture: "guide-overview", lines: [
-            "The card on top says it in one word: Safe (green), Nearly safe (amber) or Needs you (red).",
-            "Under the word: how many copies are fresh, for example 4 of 5, and the one thing to do now.",
-            "The coral button starts this month's session.",
-            "Each tile is one copy with its age on the right, for example 2 hours; a late copy has a red edge and says what to do.",
-            "Care lines below say what else needs a look: a quiet Time Machine, a filling disk, the Mac's own disk, photos running out of room.",
-            "A line that says Skipped: Away means this month was left out on purpose.",
-            "Tap a care line to go to the page where you fix it.",
+            "The card says it in one word: Safe, Nearly safe or Needs you, and how many copies are fresh.",
+            "If the Mac died now: how old your newest copy is, against your limit (7 days to start with).",
+            "While you are away a line says the home copies wait and which copy counts now.",
+            "Each tile is one copy with its age; a late copy has a red edge and says what to do.",
+            "Also waiting shows the three most urgent things; a line like 2 more opens the rest.",
+            "I'm away… and Before a trip sit under the copies.",
+        ]),
+        GuidePart(id: "away", title: "Away and trips", symbol: "airplane", colorName: "away", picture: "guide-away", lines: [
+            "I'm away: one switch and the day you are back, picked in the calendar.",
+            "While away the monthly reminders rest; the card never says Safe because of it.",
+            "One reminder comes the evening you are back: your first session after the trip.",
+            "Before a trip: tick Time Machine, the clone and the internet copy, decide on the swap disk, set Away until.",
+        ]),
+        GuidePart(id: "internet", title: "Starting the internet copy", symbol: "cloud.fill", colorName: "disks", picture: "guide-internet", lines: [
+            "Four numbered steps: sign up, install, Photos originals on this Mac, the first upload.",
+            "Steps 1 and 2 are your word: tap them when done.",
+            "Step 4 is watched: Checked by the app once the Mac reads a finished backup, else Can't check.",
+            "Count the internet copy adds it to your copies, checked or your word.",
         ]),
         GuidePart(id: "copy", title: "A copy's dial", symbol: "gauge.with.dots.needle.67percent", colorName: "disks", picture: "guide-copy", lines: [
             "Tap a tile to open that copy's own dial.",
@@ -68,7 +78,10 @@ enum Guide {
         ]),
         GuidePart(id: "session", title: "Session", symbol: "checklist", colorName: "session", picture: "guide-session", lines: [
             "The card on top names the month, counts the steps and says why: so a fire, a theft or a broken disk can't take every copy.",
-            "Its step bar has one piece per step: white = done, outlined = now, faint = still to do, a clock = put off.",
+            "Its step bar has one piece per step: white = done, outlined = now, faint = still to do.",
+            "A copy older than 45 days makes it a catch-up session: the Time Machine disk first, then the clone, then the test; start in the evening.",
+            "N quick questions asks the due your-word questions together: Yes, No or Not sure; Later skips them.",
+            "Bring one file back can come from the internet copy: download one file from Backblaze, the Mac compares it.",
             "Once a month the session shows one step at a time.",
             "Each step says what to plug in or look at.",
             "Under each step, How to do it lists every move in numbered lines; the wrench line says what to do if it does not work.",
@@ -89,6 +102,8 @@ enum Guide {
         ]),
         GuidePart(id: "disks", title: "Copies", symbol: "externaldrive.fill", colorName: "disks", picture: "guide-disks", lines: [
             "Every copy is listed with its age and where it is.",
+            "The photo export is a row here too, with the same age pill; it opens the Photos page.",
+            "The internet copy, not yet set up, opens a guided start in four steps.",
             "On the Mac the page also shows what this Mac can see right now.",
             "Full Disk Access is switched on once, so the app can read Time Machine's dates.",
             "Carbon Copy Cloner leaves a small note after each run, so the clone's date is checked too.",
@@ -106,7 +121,7 @@ enum Guide {
             "The card says Unverified until the box is here: the app has not seen a real box answer these yet.",
         ]),
         GuidePart(id: "photos", title: "Photos", symbol: "photo.fill.on.rectangle.fill", colorName: "photos", picture: "guide-photos", lines: [
-            "Every three months your photos are exported to a disk.",
+            "Open it from its row on Copies; every three months your photos are exported to a disk.",
             "The page shows when the last export was.",
             "The steps say how to export in the Photos app.",
             "Tap Note an export when it is finished; add the count and a note if you like.",
@@ -141,9 +156,7 @@ enum Guide {
             "Siri answers How are my backups in AMS Backup Manager without opening the app.",
         ]),
         GuidePart(id: "practice", title: "Practice round", symbol: "graduationcap.fill", colorName: "practice", picture: "guide-practice", lines: [
-            "The first start on a device offers it once: Start practice or Not now.",
-            "Start it from Settings or Today, or press P.",
-            "Forgot how it works? The monthly reminder has a Practice button.",
+            "Start it from the last row of Settings, or press P there.",
             "The dark bar says you are practising: nothing is saved.",
             "Five things to try; each ticks itself when done.",
             "Tap a line to go to its page.",
@@ -152,9 +165,10 @@ enum Guide {
         ]),
         GuidePart(id: "keys", title: "Keys (Mac)", symbol: "keyboard.fill", colorName: "settings", picture: "guide-keys", lines: [
             "Every key shows in grey beside its button.",
-            "⌘1 to ⌘7 open the pages.",
+            "⌘1 to ⌘6 open the pages.",
             "⌘↩ presses the page's main button.",
-            "1 to 5 open a copy on Today and on Copies.",
+            "1 to 5 open a copy on Today and on Copies; on Copies the next number (6) opens Photos, esc goes back.",
+            "Internet start: ⌘↩ counts the internet copy. Away and Questions: ⌘S saves, esc cancels.",
             "⌘N adds, ⌘E edits, ⌘S saves, esc cancels or goes back.",
             "Session: ⌘L later, ⌘P PARAGON, ⌘T message, ⌘R again, ⌘G say it again, ⌘D calendar, ⌘J note it in PARAGON, ⌘Y year review.",
             "Rescue: ⌘E edit, ⌘P rescue sheet, ⌘T send as text, ⌘L letter, ⌘D drill, ⌘K add a key place.",
@@ -163,25 +177,19 @@ enum Guide {
         ]),
     ]
 
+    /// 0.7: each sign once. A colour means the same on Today's card, a tile, a copy row, the menu bar and the widget.
     static let signGroups: [GuideSignGroup] = [
-        GuideSignGroup(title: "On Today's card", symbol: "checkmark.shield.fill", colorName: "overview", signs: [
-            GuideSign(kind: .segmentFresh, name: "Green card, Safe", meaning: "Every copy is fresh and a restore test proved it."),
-            GuideSign(kind: .segmentSoon, name: "Amber card, Nearly safe", meaning: "A copy is due soon or can't be checked, or nothing is proven yet."),
-            GuideSign(kind: .segmentLate, name: "Red card, Needs you", meaning: "A copy is late: do something now."),
-            GuideSign(kind: .segmentUnknown, name: "Plain card", meaning: "Not set up yet."),
+        GuideSignGroup(title: "Colours and their marks", symbol: "paintpalette.fill", colorName: "overview", signs: [
+            GuideSign(kind: .healthGood, name: "Green with a tick", meaning: "Fresh; on Today's card: Safe, every copy fresh and proven."),
+            GuideSign(kind: .healthSoon, name: "Amber with a clock", meaning: "Soon; on Today's card: Nearly safe, something is due or not proven."),
+            GuideSign(kind: .healthLate, name: "Red with a cross", meaning: "Late; on Today's card: Needs you. A late tile also gets a red edge."),
+            GuideSign(kind: .healthUnknown, name: "Grey with a question mark", meaning: "Not known: no date, not set up, can't check, or Not sure."),
         ]),
-        GuideSignGroup(title: "On a copy's tile", symbol: "square.grid.3x1.below.line.grid.1x2.fill", colorName: "disks", signs: [
-            GuideSign(kind: .badgeFresh, name: "Age with a tick", meaning: "Fresh: the last backup is recent enough."),
-            GuideSign(kind: .badgeSoon, name: "Age on amber, clock", meaning: "Soon: plan to refresh it."),
-            GuideSign(kind: .badgeLate, name: "Age on red, cross", meaning: "Late: do something now."),
-            GuideSign(kind: .badgeUnknown, name: "Grey, question mark", meaning: "Not known: no date yet, or not set up."),
-            GuideSign(kind: .brightTile, name: "A brighter tile, red edge", meaning: "This copy needs you; it says what to do."),
-        ]),
-        GuideSignGroup(title: "On a copy's dial", symbol: "gauge.with.dots.needle.67percent", colorName: "disks", signs: [
+        GuideSignGroup(title: "A copy's dial", symbol: "gauge.with.dots.needle.67percent", colorName: "disks", signs: [
             GuideSign(kind: .notch, name: "The dark notch", meaning: "The oldest this backup may get."),
         ]),
         GuideSignGroup(title: "Who says so", symbol: "person.fill.questionmark", colorName: "session", signs: [
-            GuideSign(kind: .seal, name: "Seal", meaning: "Checked by the app: the Mac read the date itself."),
+            GuideSign(kind: .seal, name: "Seal", meaning: "Checked by the app: the Mac read it itself."),
             GuideSign(kind: .hand, name: "Raised hand", meaning: "Your word: you told the app, it is not proof."),
         ]),
         GuideSignGroup(title: "Where a copy is", symbol: "mappin.and.ellipse", colorName: "rescue", signs: [
@@ -196,24 +204,53 @@ enum Guide {
         GuideSignGroup(title: "Session", symbol: "checklist", colorName: "session", signs: [
             GuideSign(kind: .barDone, name: "A white piece of the step bar", meaning: "That step is done."),
             GuideSign(kind: .barNow, name: "A half-lit outlined piece", meaning: "The step at hand."),
-            GuideSign(kind: .barTodo, name: "A faint piece", meaning: "Still to do."),
-            GuideSign(kind: .barLater, name: "A faint piece with a clock", meaning: "Put off for later."),
-            GuideSign(kind: .monthDone, name: "A tick in the year strip", meaning: "That month's session is done."),
+            GuideSign(kind: .barTodo, name: "A faint piece", meaning: "Still to do, also a step put off for later."),
+            GuideSign(kind: .monthDone, name: "A ticked month in the year strip", meaning: "That month's session is done."),
             GuideSign(kind: .monthSkipped, name: "A skip sign", meaning: "That month was skipped; tap it for the reason."),
             GuideSign(kind: .monthOpen, name: "A dashed ring", meaning: "This month's session is still open."),
             GuideSign(kind: .monthMissed, name: "An empty ring", meaning: "That month was missed."),
             GuideSign(kind: .readAloud, name: "Speaker", meaning: "The steps are read aloud."),
-            GuideSign(kind: .howToNumber, name: "A coral circle with a number", meaning: "One line of How to do it, in order."),
+            GuideSign(kind: .howToNumber, name: "A coloured circle with a number", meaning: "One step of a how-to, in order."),
             GuideSign(kind: .ifStuck, name: "Wrench", meaning: "What to do when a step does not work."),
-            GuideSign(kind: .menuBarMark, name: "The mark in the Mac's menu bar", meaning: "Your copies' health, same sign as the tiles."),
+        ]),
+        GuideSignGroup(title: "Away", symbol: "airplane", colorName: "away", signs: [
+            GuideSign(kind: .away, name: "Aeroplane", meaning: "You are away: reminders rest until the evening you are back."),
         ]),
         GuideSignGroup(title: "Practice round", symbol: "graduationcap.fill", colorName: "practice", signs: [
             GuideSign(kind: .practiceBar, name: "The dark dashed bar with a cap", meaning: "You are practising; nothing is saved."),
-            GuideSign(kind: .practiceTick, name: "A white tick in the bar", meaning: "You tried that one."),
         ]),
     ]
 
     static let whatsNew: [WhatsNewEntry] = [
+        WhatsNewEntry(
+            version: "0.7", date: "15 Dec 2026",
+            summary: "Eleven of your picks: away until a date, If the Mac died now, a catch-up session, a guided internet copy, the quick questions in one go, and a calmer Today. Update iPhone, iPad and Mac together.",
+            new: [
+                "Today: the card now says If the Mac died now, for example Your newest copy is 64 days old; your limit is 7 days. Before, there was no such line. The limit is a setting (Settings › Session › Most work you can lose, 7 days to start with).",
+                "Away until a date: one switch and the day you are back, picked in the calendar (no day is guessed). While away the monthly reminders rest, Today says the home copies wait and which copy counts now, and one reminder comes the evening you are back. Before, there was only Skip this month. Open it from Today (I'm away…) or Settings › Session.",
+                "Before a trip: a short checklist from Today and from the Away page — run Time Machine, run the clone, check the internet copy, take or leave the swap disk, set Away until. Each copy shows its real age beside it.",
+                "Internet copy, step by step: before it said only Not set up and one general line. Now its tile opens a guided start in four steps — sign up at Backblaze, install it, keep the Photos originals on this Mac, let the first upload run. The app only guides and watches; it never signs up, pays or installs anything. It counts as Checked by the app only when the Mac really read a finished backup; otherwise it is your word.",
+                "Catch-up session: when a copy is more than 45 days old, the session puts the Time Machine disk first (it may run all night), then the clone, then the one-file test, and says how long each may take, so you start in the evening. Before, the order was always the same.",
+                "Restore test from the internet copy: Bring one file back can now say From the internet copy — download one file from Backblaze's website and the Mac compares it with the original. On the iPhone and iPad it is your word.",
+                "N quick questions: the your-word questions that are due (Mac mini, FileVault, iPhone and iPad backup, two-step sign-in, one copy unplugged, Photos originals) now come together as one optional session step with Yes, No and Not sure. Not sure comes again next month. Before, they waited on the Rescue and Copies pages only.",
+            ],
+            changed: [
+                "Today: the card never says Safe while your newest copy is older than your limit (before, all copies fresh and proven was enough). Being away never makes it say Safe either.",
+                "Today: an internet copy dated only on your word now keeps the card at Nearly safe, like every other copy (before it was let through, because the Mac could not read Backblaze). The Mac menu bar mark and the widget follow the same rule.",
+                "Catch-up counts only the copies the session can reach: a swap disk at work being old does not turn it into a catch-up.",
+                "Today: Also waiting shows the three most urgent things (before: all of them, sometimes eight); a line like 2 more opens the rest. Order: the Mac's own disk and a quiet Time Machine first, then a filling disk, FileVault and the one switch, then proof, then upkeep.",
+                "Copies: the quarterly photo export is now a row on Copies with the same age pill as the copies; it opens the Photos page. Before, Photos was its own page under More and in the Mac's side list.",
+                "Mac side list: six pages, ⌘1 to ⌘6 (before seven, ⌘1 to ⌘7). On Copies the number after the copies (6) opens Photos; esc goes back to Copies.",
+                "Practice: now only a row at the bottom of Settings. Before, it was offered at the first start, had a button on every reminder and a line on Today.",
+                "Reminders: one button, Open the session (before: Practice).",
+                "Session: the step bar has three kinds of piece — done, now, to do (before also a fourth, put off with a clock; a put-off step is now simply still to do).",
+                "Signs in this app: each sign once — 24 rows (before 31, with the colours repeated for the card, the tiles and the menu bar). New: the aeroplane for Away.",
+                "Widget (medium) and the Mac menu bar show the same If the Mac died now line as Today.",
+                "Stored data is now format 2. An older version of the app sees this and saves nothing until it is updated, so it can never drop the new parts. Update iPhone, iPad and Mac together.",
+            ],
+            fixed: [
+                "Parts of the shared file that a newer version adds are now kept when this version saves, instead of being dropped.",
+            ]),
         WhatsNewEntry(
             version: "0.6.4", date: "14 Dec 2026",
             summary: "The monthly session goes into your calendar once, not once per device.",

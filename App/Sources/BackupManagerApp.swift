@@ -43,7 +43,7 @@ enum Screen: String, CaseIterable, Identifiable, Hashable {
     /// One line under the name on the More page.
     var hint: String {
         switch self {
-        case .disks: return "Every copy, add one, what the Mac can see"
+        case .disks: return "Every copy and the photo export, what the Mac can see"
         case .photos: return "Export every 3 months"
         case .box: return "The health of the two disks in the box"
         case .settings: return "How it works, What's new, session day, names"
@@ -52,9 +52,9 @@ enum Screen: String, CaseIterable, Identifiable, Hashable {
     }
     /// The iPhone's four tabs. Everything else lives under More.
     static let tabs: [Screen] = [.overview, .session, .rescue, .more]
-    static let underMore: [Screen] = [.disks, .photos, .box, .settings]
-    /// The Mac's side list.
-    static let sidebar: [Screen] = [.overview, .session, .disks, .photos, .box, .rescue, .settings]
+    static let underMore: [Screen] = [.disks, .box, .settings]
+    /// The Mac's side list. 0.7: Photos is a row on Copies, so it is no longer here (⌘1–⌘6).
+    static let sidebar: [Screen] = [.overview, .session, .disks, .box, .rescue, .settings]
 }
 
 @MainActor
@@ -62,6 +62,8 @@ final class Nav: ObservableObject {
     @Published var screen: Screen = .overview
     /// What is open on top of the More page (iPhone and iPad).
     @Published var morePath: [Screen] = []
+    /// Mac: Photos open in place on the Copies page (0.7).
+    @Published var photosOpen = false
 
     init() {
         // "-screen disks" opens one screen directly (pictures and tests).
@@ -70,11 +72,14 @@ final class Nav: ObservableObject {
     }
 
     /// Opens a screen wherever it lives on this device.
+    /// 0.7: Photos lives under Copies (its row opens it), on every device.
     func go(_ s: Screen) {
         #if os(macOS)
-        screen = s == .more ? .settings : s
+        photosOpen = s == .photos
+        screen = s == .more ? .settings : (s == .photos ? .disks : s)
         #else
-        if Screen.tabs.contains(s) { screen = s; if s == .more { morePath = [] } } else { screen = .more; morePath = [s] }
+        if Screen.tabs.contains(s) { screen = s; if s == .more { morePath = [] } }
+        else { screen = .more; morePath = s == .photos ? [.disks, .photos] : [s] }
         #endif
     }
 }
@@ -198,14 +203,14 @@ struct BackupManagerApp: App {
                     Reminders.plan(store: store)
                     NoteHandler.shared.attach(store: store, nav: nav)
                     #if DEBUG
-                    // Screen test: "-noteAction practice" acts as if the reminder's Practice button was pressed.
+                    // Screen test: "-noteAction open" acts as if the reminder's button was pressed.
                     let a = ProcessInfo.processInfo.arguments
-                    if let i = a.firstIndex(of: "-noteAction"), i + 1 < a.count {
-                        NoteHandler.shared.receive(a[i + 1] == "practice" ? .practice : .session)
-                    }
+                    if let i = a.firstIndex(of: "-noteAction"), i + 1 < a.count { NoteHandler.shared.receive(.session) }
                     #endif
                 }
                 .onChange(of: store.library.settings) { _, _ in Reminders.plan(store: store) }
+                // 0.7: Away set on another device quiets this one's reminders as soon as it syncs.
+                .onChange(of: store.library.away) { _, _ in Reminders.plan(store: store) }
                 .onOpenURL { url in
                     if url.host == "session" { nav.go(.session) }
                 }
@@ -246,11 +251,7 @@ struct RootView: View {
 
     var body: some View {
         content
-            .sheet(isPresented: $store.offerPractice, onDismiss: { store.practiceOfferSeen() }) { PracticeOffer() }
             .sheet(isPresented: $store.practiceEnded) { PracticeReady() }
-            #if DEBUG
-            .onAppear { DebugSheet.open("practice") { store.offerPractice = true } }
-            #endif
     }
 
     @ViewBuilder private var content: some View {
@@ -302,7 +303,7 @@ struct RootView: View {
             .background(.black.opacity(0.16))
             VStack(alignment: .leading, spacing: 0) {
                 if nav.screen != .overview {
-                    Text(nav.screen.title).font(.largeTitle.weight(.bold)).foregroundStyle(.white)
+                    Text(nav.screen == .disks && nav.photosOpen ? "Photos" : nav.screen.title).font(.largeTitle.weight(.bold)).foregroundStyle(.white)
                         .padding(.horizontal, 22).padding(.top, 44).padding(.bottom, 2)
                 } else {
                     Spacer().frame(height: 44)
@@ -355,7 +356,29 @@ struct RootView: View {
         switch s {
         case .overview: OverviewView().screenMark("screen-overview")
         case .session: SessionView().screenMark("screen-session")
-        case .disks: CopiesView().screenMark("screen-disks")
+        case .disks:
+            #if os(macOS)
+            if nav.photosOpen {
+                VStack(alignment: .leading, spacing: 6) {
+                    Button { nav.photosOpen = false } label: {
+                        HStack(spacing: 6) { Label("Copies", systemImage: "chevron.left"); KeyHint("esc") }
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(.white.opacity(0.18), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("photos-back")
+                    .padding(.horizontal, 22)
+                    PhotosView().screenMark("screen-photos")
+                }
+            } else {
+                CopiesView().screenMark("screen-disks")
+            }
+            #else
+            CopiesView().screenMark("screen-disks")
+            #endif
         case .photos: PhotosView().screenMark("screen-photos")
         case .box: BoxHealthView().screenMark("screen-box")
         case .rescue: RescueView().screenMark("screen-rescue")

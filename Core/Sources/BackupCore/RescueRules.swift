@@ -23,14 +23,21 @@ public enum RescueRules {
         guard let w = library.wordChecks.first(where: { $0.id == key.rawValue }) else {
             return WordStatus(answer: nil, saidAt: nil, due: true)
         }
-        let next = Rules.calendar.date(byAdding: .month, value: months(key), to: w.confirmedAt) ?? w.confirmedAt
-        return WordStatus(answer: w.answer, saidAt: w.confirmedAt, due: now >= next)
+        return WordStatus(answer: w.sure ? w.answer : nil, saidAt: w.confirmedAt,
+                          due: MacChecks.wordDue(w, everyMonths: months(key), now: now))
     }
 
     /// Stores a new answer for the key, replacing the old one.
     public static func say(_ key: WordCheck.Key, _ answer: Bool, now: Date, in library: inout Library) {
         library.wordChecks.removeAll { $0.id == key.rawValue }
         library.wordChecks.append(WordCheck(id: key.rawValue, confirmedAt: now, answer: answer))
+        library.wordChecks.sort { $0.id < $1.id }
+    }
+
+    /// 0.7: "Not sure". Kept with its day, never as a Yes or a No; asked again at the next session.
+    public static func notSure(_ key: WordCheck.Key, now: Date, in library: inout Library) {
+        library.wordChecks.removeAll { $0.id == key.rawValue }
+        library.wordChecks.append(WordCheck(id: key.rawValue, confirmedAt: now, answer: false, unsure: true))
         library.wordChecks.sort { $0.id < $1.id }
     }
 

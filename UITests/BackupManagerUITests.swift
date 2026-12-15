@@ -2,8 +2,8 @@ import XCTest
 
 final class BackupManagerUITests: XCTestCase {
     private let screens = ["overview", "session", "rescue", "disks", "photos", "box", "settings"]
-    /// On iPhone and iPad these live under the More tab.
-    private let underMore: Set<String> = ["disks", "photos", "box", "settings"]
+    /// On iPhone and iPad these live under the More tab. Photos (0.7) opens from its row on Copies.
+    private let underMore: Set<String> = ["disks", "box", "settings"]
 
     override func setUp() {
         continueAfterFailure = false
@@ -22,6 +22,14 @@ final class BackupManagerUITests: XCTestCase {
     }
 
     private func open(_ app: XCUIApplication, _ name: String) {
+        if name == "photos" {
+            open(app, "disks")
+            let row = element(app, "disk-card-photos")
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "Photos row missing on Copies")
+            row.tap()
+            XCTAssertTrue(element(app, "screen-photos").waitForExistence(timeout: 5), "screen-photos missing")
+            return
+        }
         #if !os(macOS)
         if underMore.contains(name) {
             let more = element(app, "tab-more")
@@ -58,20 +66,32 @@ final class BackupManagerUITests: XCTestCase {
         XCTAssertTrue(element(app, "ready-line").waitForExistence(timeout: 5), "no \"You're ready\" card after End")
     }
 
-    /// First start offers the practice round; "Not now" closes it. The reminder's Practice button starts a round.
-    func testPracticeOffer() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-sample", "-firstStart"]
-        app.launch()
-        XCTAssertTrue(element(app, "offer-start").waitForExistence(timeout: 5), "no practice offer on first start")
-        element(app, "offer-start").tap()
-        XCTAssertTrue(element(app, "practice-bar").waitForExistence(timeout: 5), "Start practice did not start a round")
+    /// 0.7 screens, found by their identifiers: the loss line, Away, Before a trip, the Photos row, the internet start, the questions.
+    func testSevenScreens() {
+        let app = launch()
+        XCTAssertTrue(element(app, "overview-loss-line").waitForExistence(timeout: 10), "If the Mac died now line missing")
+        element(app, "today-away").tap()
+        XCTAssertTrue(element(app, "away-switch").waitForExistence(timeout: 5), "Away page missing")
+        element(app, "away-cancel").tap()
+        element(app, "today-trip").tap()
+        XCTAssertTrue(element(app, "screen-trip").waitForExistence(timeout: 5), "Before a trip missing")
+        element(app, "trip-done").tap()
+        open(app, "photos")
         app.terminate()
-        let fromNote = XCUIApplication()
-        fromNote.launchArguments = ["-sample", "-noteAction", "practice"]
-        fromNote.launch()
-        XCTAssertTrue(element(fromNote, "practice-bar").waitForExistence(timeout: 5), "reminder's Practice did not start a round")
-        XCTAssertFalse(element(fromNote, "offer-start").exists, "offer shown without first start")
+
+        let gap = XCUIApplication()
+        gap.launchArguments = ["-sample", "-gap"]
+        gap.launch()
+        let net = element(gap, "copy-tile-internet")
+        XCTAssertTrue(net.waitForExistence(timeout: 10), "internet tile missing")
+        net.tap()
+        XCTAssertTrue(element(gap, "screen-internet-start").waitForExistence(timeout: 5), "internet start missing")
+        gap.terminate()
+
+        let q = XCUIApplication()
+        q.launchArguments = ["-sample", "-screen", "session", "-sheet", "questions"]
+        q.launch()
+        XCTAssertTrue(element(q, "screen-questions").waitForExistence(timeout: 10), "questions sheet missing")
     }
 
     func testCorePath() {

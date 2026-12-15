@@ -21,9 +21,10 @@ enum MenuBarMark {
 struct MenuBarLabel: View {
     @ObservedObject var store: Store
     var body: some View {
-        let head = Rules.headline(store.library, now: store.now)
-        Image(nsImage: MenuBarMark.image(head.health))
-            .accessibilityLabel("AMS Backup Manager: \(head.health.word)")
+        // 0.7: the same verdict as Today (never green while the newest copy is older than the limit).
+        let v = Rules.todayVerdict(store.library, now: store.now)
+        Image(nsImage: MenuBarMark.image(v.health))
+            .accessibilityLabel("AMS Backup Manager: \(v.word)")
     }
 }
 
@@ -34,8 +35,9 @@ struct MenuBarMenu: View {
 
     var body: some View {
         let head = Rules.headline(store.library, now: store.now)
-        Text(head.title)
+        Text(Rules.todayVerdict(store.library, now: store.now).word + " · " + head.title)
         Text(head.subtitle)
+        Text("If the Mac died now: " + Rules.lossLine(store.library, now: store.now).text)
         Divider()
         ForEach(store.library.copies) { copy in
             let s = Rules.status(of: copy, now: store.now)
