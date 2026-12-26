@@ -398,3 +398,6 @@ Backblaze reading (not installed), the mirror box size limit and update (box not
 
 ### Screen tests (0.7)
 - `testSevenScreens`: Today's loss line; I'm away… opens `away-switch`; Before a trip opens `screen-trip`; Copies shows `disk-card-photos` and it opens Photos; with `-gap` the internet tile opens `screen-internet-start`; `-sheet questions` opens `screen-questions`.
+
+## 0.7.1 (build 13, 26 Dec 2026) — a tap on the monthly reminder no longer crashes
+- The notification delegate uses the forms with a completion handler and calls it on the main thread. The `async` forms answered from a background thread and UIKit stopped the app (seen in AMS Stop Complaining, 24 and 26 Dec 2026). Nothing else changed. No data rule changed, so no new data test.

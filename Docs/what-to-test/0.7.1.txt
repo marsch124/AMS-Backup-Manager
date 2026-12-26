@@ -1,0 +1,6 @@
+0.7.1 — a tap on the monthly reminder no longer crashes the app
+
+1. Tap the monthly reminder when it comes: the session opens.
+2. Try it with the app closed (swiped away) and with the app in the background.
+
+Nothing else changed.

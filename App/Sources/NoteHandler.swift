@@ -47,7 +47,16 @@ final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// 🚨 Keep the form WITH a completion handler: the `async` form tells iOS "handled" from a background thread, and
+    /// UIKit stops the app for that (crash on a tap on a reminder, AMS Stop Complaining, 26 Dec 2026). Here: main thread.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        Task { @MainActor in
+            await self.take(response)
+            completionHandler()
+        }
+    }
+    private func take(_ response: UNNotificationResponse) async {
         #if os(macOS)
         // 0.6 Mac notices: the button opens Time Machine settings; a tap on the notice just opens the app.
         if response.actionIdentifier == MacNotices.openTimeMachine {
@@ -64,7 +73,8 @@ final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// A reminder that arrives while the app is open still shows.
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        DispatchQueue.main.async { completionHandler([.banner, .sound]) }
     }
 }

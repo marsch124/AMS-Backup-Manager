@@ -223,6 +223,11 @@ enum Guide {
 
     static let whatsNew: [WhatsNewEntry] = [
         WhatsNewEntry(
+            version: "0.7.1", date: "26 Dec 2026",
+            summary: "One repair: a tap on the monthly reminder.",
+            new: [], changed: [],
+            fixed: ["A tap on the monthly reminder could crash the app on the iPhone or iPad. Before: the app told iOS \"done\" in a way iOS does not allow and was closed. Now: the tap opens the session."]),
+        WhatsNewEntry(
             version: "0.7", date: "15 Dec 2026",
             summary: "Eleven of your picks: away until a date, If the Mac died now, a catch-up session, a guided internet copy, the quick questions in one go, and a calmer Today. Update iPhone, iPad and Mac together.",
             new: [
