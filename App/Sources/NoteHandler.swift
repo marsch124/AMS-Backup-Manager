@@ -36,7 +36,12 @@ final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
         run()
     }
 
-    @MainActor func receive(_ ask: Ask) { pending = ask; run() }
+    @MainActor func receive(_ ask: Ask) {
+        pending = ask; run()
+        #if os(macOS)
+        if MainWindow.count == 0 { MainWindow.open?() }   // 0.7.2: the window was closed; the page needs one
+        #endif
+    }
 
     @MainActor private func run() {
         guard let ask = pending, let store, let nav else { return }
@@ -76,5 +81,29 @@ final class NoteHandler: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         DispatchQueue.main.async { completionHandler([.banner, .sound]) }
+    }
+}
+
+/// Counts the open main windows, and can open one: on the Mac the app keeps running with its window closed.
+@MainActor enum MainWindow {
+    static var count = 0
+    static var open: (() -> Void)?
+}
+struct MainWindowWatch: ViewModifier {
+    var changed: @MainActor () -> Void = {}
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                MainWindow.count += 1
+                #if os(macOS)
+                let open = openWindow
+                MainWindow.open = { open(id: "main") }
+                #endif
+                changed()
+            }
+            .onDisappear { MainWindow.count = max(0, MainWindow.count - 1); changed() }
     }
 }

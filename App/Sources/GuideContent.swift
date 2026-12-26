@@ -223,6 +223,14 @@ enum Guide {
 
     static let whatsNew: [WhatsNewEntry] = [
         WhatsNewEntry(
+            version: "0.7.2", date: "26 Dec 2026",
+            summary: "The monthly reminders are safer.",
+            new: [], changed: [],
+            fixed: [
+                "Notifications switched off in the system's Settings. Before: the app still showed Reminders as on and said nothing. Now: an orange line in Settings says so.",
+                "Planning the reminders. Before: all were taken away first, on the screen's own time, so the app could stand still, and an app closed at that moment had none left. Now: it happens in the background, and only those no longer needed go.",
+                "A click on the reminder on the Mac with the window closed. Before: nothing opened. Now: the window opens on the session."]),
+        WhatsNewEntry(
             version: "0.7.1", date: "26 Dec 2026",
             summary: "One repair: a tap on the monthly reminder.",
             new: [], changed: [],

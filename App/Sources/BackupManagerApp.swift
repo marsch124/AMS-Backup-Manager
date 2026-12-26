@@ -179,6 +179,7 @@ struct BackupManagerApp: App {
     var body: some Scene {
         WindowGroup(id: "main") {
             RootView()
+                .modifier(MainWindowWatch())
                 .environmentObject(store)
                 .environmentObject(nav)
                 #if os(macOS)

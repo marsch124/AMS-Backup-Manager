@@ -82,6 +82,8 @@ enum GuidePage: String, Identifiable, Hashable {
 
 struct SettingsView: View {
     @EnvironmentObject var store: Store
+    @State private var remindersRefused = false
+    @Environment(\.scenePhase) private var phase
     @State private var editing = false
     @State private var awaySheet = false
     @State private var open: GuidePage? = SettingsView.startPage
@@ -206,6 +208,14 @@ struct SettingsView: View {
                     Text("Three reminders: on the day, 2 days later and 5 days later, then quiet.")
                         .font(.footnote).foregroundStyle(.subtle)
                         .fixedSize(horizontal: false, vertical: true)
+                        .task(id: settings.remindersOn) { remindersRefused = await Reminders.refused() }
+                        .onChange(of: phase) { _, _ in Task { remindersRefused = await Reminders.refused() } }   // back from the system's Settings
+                    if remindersRefused && settings.remindersOn {   // 0.7.2
+                        Text("Notifications are off for this app in the system's Settings, so no reminder can come on this device.")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("settings-reminders-refused")
+                    }
                     // 0.7 (B3): the most work he can lose; Today compares the newest copy with it.
                     Button { editing = true } label: {
                         FactRow(symbol: "laptopcomputer.trianglebadge.exclamationmark", color: Paint.session, name: "Most work you can lose",

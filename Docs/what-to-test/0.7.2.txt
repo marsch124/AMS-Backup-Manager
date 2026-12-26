@@ -1,0 +1,4 @@
+0.7.2 — reminders
+
+1. Switch notifications off for Backup Manager in the system's Settings, then open Settings here: an orange line under Reminders says so.
+2. Switch them on again: the line is gone and the monthly reminder comes.

@@ -401,3 +401,8 @@ Backblaze reading (not installed), the mirror box size limit and update (box not
 
 ## 0.7.1 (build 13, 26 Dec 2026) — a tap on the monthly reminder no longer crashes
 - The notification delegate uses the forms with a completion handler and calls it on the main thread. The `async` forms answered from a background thread and UIKit stopped the app (seen in AMS Stop Complaining, 24 and 26 Dec 2026). Nothing else changed. No data rule changed, so no new data test.
+
+## 0.7.2 (build 14, 26 Dec 2026) — reminders
+- Planned reminders are taken away on a background line, in order, never on the main thread (that call waits for the system's notification service).
+- Only reminders no longer planned are removed; the others are replaced by id. An older plan stops when a newer one began.
+- Settings › Reminders shows an orange line when notifications are refused on this device.
