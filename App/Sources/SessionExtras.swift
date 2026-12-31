@@ -298,6 +298,7 @@ struct SkipSheet: View {
                     .accessibilityIdentifier("skip-reason")
                     if reason == "Other" {
                         TextField("Your reason", text: $other)
+                            .textFieldStyle(.seen).multilineTextAlignment(.leading)
                             .accessibilityIdentifier("skip-other")
                     }
                 } header: {

@@ -301,7 +301,7 @@ struct RescueGuidePage: View {
                 HStack {
                     Text("Items in the original").font(.subheadline)
                     Spacer()
-                    TextField("0", text: $countOriginal).frame(width: 90).multilineTextAlignment(.trailing)
+                    TextField("0", text: $countOriginal).textFieldStyle(.seen).frame(width: 90).multilineTextAlignment(.trailing)
                         .accessibilityIdentifier("drill-original")
                         #if os(iOS)
                         .keyboardType(.numberPad)
@@ -310,7 +310,7 @@ struct RescueGuidePage: View {
                 HStack {
                     Text("Items brought back").font(.subheadline)
                     Spacer()
-                    TextField("0", text: $countBack).frame(width: 90).multilineTextAlignment(.trailing)
+                    TextField("0", text: $countBack).textFieldStyle(.seen).frame(width: 90).multilineTextAlignment(.trailing)
                         .accessibilityIdentifier("drill-back")
                         #if os(iOS)
                         .keyboardType(.numberPad)

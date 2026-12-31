@@ -223,6 +223,12 @@ enum Guide {
 
     static let whatsNew: [WhatsNewEntry] = [
         WhatsNewEntry(
+            version: "0.7.3", date: "31 Dec 2026",
+            summary: "Every box you type in can now be seen.",
+            new: [], changed: [],
+            fixed: [
+                "Boxes to type in. Before: on the Mac several had no frame at all (your name, your partner's name and number, what a key is and where it is kept, the name of a copy), and at night the others almost disappeared. Now: every one stands in a clear box, by day and by night, with its name beside it or an example inside."]),
+        WhatsNewEntry(
             version: "0.7.2", date: "26 Dec 2026",
             summary: "The monthly reminders are safer.",
             new: [], changed: [],

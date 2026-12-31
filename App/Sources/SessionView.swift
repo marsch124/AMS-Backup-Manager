@@ -911,6 +911,7 @@ struct PhotoExportSheet: View {
             Form {
                 DatePicker("Exported on", selection: $date, displayedComponents: .date)
                 TextField("How many photos and videos", text: $count)
+                    .textFieldStyle(.seen).multilineTextAlignment(.leading)
                     #if os(iOS)
                     .keyboardType(.numberPad)
                     #endif
@@ -920,6 +921,7 @@ struct PhotoExportSheet: View {
                     ForEach(store.library.copies.filter { $0.kind != .internet }) { Text($0.name).tag(UUID?.some($0.id)) }
                 }
                 TextField("Note (optional)", text: $note, axis: .vertical)
+                    .textFieldStyle(.seen).multilineTextAlignment(.leading)
                     .lineLimit(2...4)
                     .accessibilityIdentifier("photos-note")
             }
@@ -975,8 +977,7 @@ struct TellSheet: View {
                             .font(.body)
                             .frame(minHeight: 150)
                             .scrollContentBackground(.hidden)
-                            .padding(6)
-                            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .modifier(SeenBox())
                             .accessibilityIdentifier("tell-text")
                         HStack {
                             Text("Tap the words to change them.").font(.footnote).foregroundStyle(.subtle)

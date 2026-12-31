@@ -353,7 +353,15 @@ struct CopyEditView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $copy.name).accessibilityIdentifier("copy-name")
+                    #if os(macOS)
+                    LabeledContent("Name") {
+                        TextField("Name", text: $copy.name, prompt: Text("For example Desk disk")).labelsHidden()
+                            .textFieldStyle(.seen).multilineTextAlignment(.leading).accessibilityIdentifier("copy-name")
+                    }
+                    #else
+                    TextField("Name", text: $copy.name, prompt: Text("Name, for example Desk disk"))
+                        .textFieldStyle(.seen).accessibilityIdentifier("copy-name")
+                    #endif
                     Picker("Kind", selection: $copy.kind) { ForEach(CopyKind.allCases, id: \.self) { Text($0.word).tag($0) } }
                     Picker("Made with", selection: $copy.tool) { ForEach(Tool.allCases, id: \.self) { Text($0.word).tag($0) } }
                     Picker("Where it is now", selection: $copy.place) { ForEach(Place.allCases, id: \.self) { Text($0.word).tag($0) } }

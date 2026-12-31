@@ -330,14 +330,20 @@ struct SettingsEditView: View {
                     .accessibilityIdentifier("edit-loss-limit")
                 }
                 Section {
-                    TextField("Your name", text: $draft.ownerName).accessibilityIdentifier("edit-owner-name")
-                    TextField("Partner's name", text: $draft.partnerName).accessibilityIdentifier("edit-partner-name")
-                    TextField("Partner's phone number or Apple address", text: $draft.partnerAddress)
-                        .accessibilityIdentifier("edit-partner-address")
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        #endif
+                    named("Your name") {
+                        TextField("Your name", text: $draft.ownerName).accessibilityIdentifier("edit-owner-name")
+                    }
+                    named("Partner's name") {
+                        TextField("Partner's name", text: $draft.partnerName).accessibilityIdentifier("edit-partner-name")
+                    }
+                    named("Partner's phone or Apple address") {
+                        TextField("Partner's phone number or Apple address", text: $draft.partnerAddress)
+                            .accessibilityIdentifier("edit-partner-address")
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            #endif
+                    }
                 } header: {
                     Text("Names")
                 } footer: {
@@ -364,6 +370,15 @@ struct SettingsEditView: View {
         .onAppear { draft = store.library.settings }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)
+        #endif
+    }
+
+    /// The name left of the box on the Mac; on the iPhone the name is the grey word inside the empty box.
+    private func named<F: View>(_ name: String, @ViewBuilder field: () -> F) -> some View {
+        #if os(macOS)
+        LabeledContent(name) { field().labelsHidden().textFieldStyle(.seen).multilineTextAlignment(.leading).frame(width: 240) }
+        #else
+        field().textFieldStyle(.seen)
         #endif
     }
 

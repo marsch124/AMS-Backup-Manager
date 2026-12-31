@@ -1,0 +1,5 @@
+0.7.3 — boxes you type in
+
+1. Settings, Session and names: the three name boxes are clearly framed.
+2. Copies, add or edit a copy: the name box is framed, with an example when empty.
+3. Rescue page and key places: every box can be seen, by day and by night.

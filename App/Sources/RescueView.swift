@@ -384,7 +384,7 @@ struct RescueEditView: View {
                 .font(.body)
                 .frame(minHeight: 80)
                 .scrollContentBackground(.hidden)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .modifier(SeenBox())
                 .accessibilityIdentifier("rescue-edit-\(id)")
         }
     }

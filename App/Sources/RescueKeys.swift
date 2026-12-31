@@ -67,7 +67,7 @@ struct KeyPlaceEditView: View {
                 }
                 Section("What it is") {
                     TextField("What it is", text: $place.what, prompt: Text("For example FileVault recovery key"))
-                        .labelsHidden().multilineTextAlignment(.leading)
+                        .labelsHidden().multilineTextAlignment(.leading).textFieldStyle(.seen)
                         .accessibilityIdentifier("keyplace-what")
                     if isNew {
                         Menu {
@@ -82,7 +82,7 @@ struct KeyPlaceEditView: View {
                 }
                 Section("Where it is kept") {
                     TextField("Where it is kept", text: $place.place, prompt: Text("For example grey folder, desk drawer"), axis: .vertical)
-                        .labelsHidden().multilineTextAlignment(.leading)
+                        .labelsHidden().multilineTextAlignment(.leading).textFieldStyle(.seen)
                         .lineLimit(1...4)
                         .accessibilityIdentifier("keyplace-place")
                     if let refused {

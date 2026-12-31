@@ -420,7 +420,7 @@ struct BoxConnectView: View {
     private func typingRow<F: View>(_ label: String, @ViewBuilder field: () -> F) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(label).frame(width: 118, alignment: .leading)
-            field().labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
+            field().labelsHidden().textFieldStyle(.seen).multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

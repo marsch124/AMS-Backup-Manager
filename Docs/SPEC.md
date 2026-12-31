@@ -406,3 +406,7 @@ Backblaze reading (not installed), the mirror box size limit and update (box not
 - Planned reminders are taken away on a background line, in order, never on the main thread (that call waits for the system's notification service).
 - Only reminders no longer planned are removed; the others are replaced by id. An older plan stops when a newer one began.
 - Settings › Reminders shows an orange line when notifications are refused on this device.
+
+## 0.7.3 (build 15, 31 Dec 2026) — boxes to type in
+
+Every typed field stands in one box, `SeenBox` (`App/Sources/SeenBox.swift`), the same on Mac, iPhone and iPad and clear by day and night: fields with `.textFieldStyle(.seen)`, the longer texts (rescue page, partner message) with `.modifier(SeenBox())`. On the Mac the name stands left of the box and typing starts at its left edge; on iPhone and iPad the empty box carries its name. Nothing else changed.
